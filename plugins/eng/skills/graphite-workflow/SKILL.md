@@ -9,10 +9,7 @@ If `repo.md` sits next to this file, or `.claude/eng/graphite-workflow/repo.md` 
 
 `gt` is the Graphite CLI; use it for every stack operation. `gt help <command>` for flags.
 
-Load on demand:
-
-- [pr-content.md](pr-content.md) — PR titles, descriptions, test plans, the `gh pr edit` heredoc.
-- [review-feedback.md](review-feedback.md) — fetching, addressing, and replying to review comments.
+[pr-content.md](pr-content.md) (PR titles, descriptions, test plans) and [review-feedback.md](review-feedback.md) (fetching, addressing, and replying to review comments) load with this skill. If they didn't load, read them before writing a PR or handling feedback.
 
 ## First: is the branch tracked?
 
@@ -193,7 +190,7 @@ gt submit --stack --no-edit
 gh pr edit <PR-number> --title "<type>: <summary> [<TEAM>-XXX]" --body-file <path>
 ```
 
-Title, body, and test-plan rules: [pr-content.md](pr-content.md). Never leave a PR on the Graphite-generated title or an empty body.
+Title, body, and test-plan rules are in pr-content.md, which loads with this skill. Never leave a PR on the Graphite-generated title or an empty body.
 
 ## Reporting PRs back
 
@@ -221,7 +218,7 @@ A non-zero exit goes to the human with its error. Don't retry blindly.
 
 ## Review feedback
 
-Full workflow in [review-feedback.md](review-feedback.md). Non-negotiables: fix on the branch the comment lives on, prefix replies with `[felix]`, and leave threads open for the human — the sole exception is a reviewer-supplied diff applied verbatim, which review-feedback.md gates.
+Full workflow in review-feedback.md, which loads with this skill. Non-negotiables: fix on the branch the comment lives on, prefix replies with `[felix]`, and leave threads open for the human — the sole exception is a reviewer-supplied diff applied verbatim, which review-feedback.md gates.
 
 ## Agent notes
 
@@ -231,3 +228,7 @@ Full workflow in [review-feedback.md](review-feedback.md). Non-negotiables: fix 
 - Inspect stacks with `gt-stack list`, not `gt log short`.
 - Default submit: `gt submit --stack --no-edit` (`gt ss -n`).
 - Default sync: `gt sync --no-restack`, then `gt restack` for your stack.
+
+@${CLAUDE_SKILL_DIR}/pr-content.md
+
+@${CLAUDE_SKILL_DIR}/review-feedback.md

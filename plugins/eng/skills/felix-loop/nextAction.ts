@@ -932,8 +932,7 @@ const payloadSignalsFor = (
     ? { signals: decision.signals, ambiguousSignals: decision.ambiguousSignals }
     : { signals: decision.signals, ambiguousSignals: [] }
 
-// Writes the payload the LLM will triage/fix from, then reports the round as non-quiet before
-// handing control back — the caller's job (Phases 6-9) starts from here.
+// The felix-loop skill's Phases 1-4 pick up from this payload.
 const emitActionRequired = async (
   decision: ActionRequiredDecision,
   stackEntries: StackEntry[],

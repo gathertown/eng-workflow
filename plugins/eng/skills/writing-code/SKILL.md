@@ -13,7 +13,7 @@ Apply these when writing or modifying any code in this repo, not just when the u
 
 ## Architecture building blocks
 
-Read [v2ArchitectureBuildingBlocks.md](v2ArchitectureBuildingBlocks.md) before writing or reviewing code that adds or changes a model, value object, repo, service or presenter.
+[v2ArchitectureBuildingBlocks.md](v2ArchitectureBuildingBlocks.md) loads with this skill. Follow it when writing or reviewing code that adds or changes a model, value object, repo, service or presenter. If it didn't load, read the file first.
 
 ## Principles (why we care)
 
@@ -101,7 +101,7 @@ Hold these in mind when making tradeoffs; they motivate every strategy and rule 
 - **Use only the necessary number of parameters, fewer is better** — 0–2 ideal. >3 is a smell — bundle into a data structure (`DateRange`, pass the whole object).
 - **Keep log messages stable; put variable data in attributes** — Log aggregation (errors inbox, spike/new-error alerts) groups by the message string. Don't interpolate IDs/timestamps/URLs into `Logger.warn`/`Logger.error` messages; pass them via `logContext`/`logErrorContext` (backend) or `buildErrorContext` (frontend). A bare object isn't picked up as structured fields — the logger passes it through `util.format` and inlines it into the message, fragmenting error grouping.
 - **Be judicious about logging PII; never log secrets** — Logs ship to a third-party vendor and are retained. Prefer IDs (user/workspace/room) over PII. Absolute bar: no auth tokens, API keys, session cookies, `Authorization`/`Set-Cookie` values, or full URLs with query strings. For payloads embedding user-generated content (chat, event titles, locations), redact first — see `redactedStringForPatches` in `gather-game-persistence/src/db/DbPatch.ts`.
-- **Route observability through the gather-opentelemetry bridge** — All vendor telemetry goes through the `gather-opentelemetry` bridge; never import the vendor's agent or browser SDK directly. Client page actions/metrics: the shared manager from `gather-opentelemetry/bridge/rum-registry`. Backend APM/custom events: `gather-opentelemetry/bridge/apm`. Enforced by `no-restricted-imports` + `no-restricted-syntax` (blocks `require()`/dynamic `import()` too); the sole exception is the sanctioned server APM bootstrap. Declare the signal in the Weaver registry first, with the legacy name the call passes. See the `telemetry-authoring` skill when your repo has one.
+- **Route observability through the gather-opentelemetry bridge** — All vendor telemetry goes through the `gather-opentelemetry` bridge; never import the vendor's agent or browser SDK directly. Client page actions/metrics: the shared manager from `gather-opentelemetry/bridge/rum-registry`. Backend APM/custom events: `gather-opentelemetry/bridge/apm`. Enforced by `no-restricted-imports` + `no-restricted-syntax` (blocks `require()`/dynamic `import()` too); the sole exception is the sanctioned server APM bootstrap. Declare the signal in the Weaver registry first, with the legacy name the call passes. See the `gather-observability` skill when your repo has one.
 - **Don't give every entity its own reaction on shared state** — A per-entity class (desk view, member avatar, chat bubble) may react to its own entity's fields, but a reaction that also reads shared state (view mode, a setting, the current user) makes every instance re-run on each change. Watch the shared value once and update the affected instances (one reaction per shared input, or a static reaction that walks them), or derive the value; keyed lookups like `isSelected(target)` are fine. Patterns: "Reactions over many entities" in `v2ArchitectureBuildingBlocks.md`. Enforced in `gather-browser` by `@gathertown/no-shared-state-reaction-per-entity`.
 - **Assign undefined instead of deleting a class field** — `this.timer = undefined`, not `delete this.timer`. Deleting a declared field moves the object into V8's slower dictionary mode, and V8 rarely moves it back. `delete` is still right for a lookup-table object (`delete this.users[id]`). Enforced by `no-restricted-syntax`.
 
@@ -132,3 +132,5 @@ Hold these in mind when making tradeoffs; they motivate every strategy and rule 
 4. Rules have documented exceptions (performance-critical code, tests, 3rd-party interop) — check the full section before ignoring a rule.
 
 If a code change would violate any rule, either fix it to comply, or make the exception explicit with a justifying comment near the violation.
+
+@${CLAUDE_SKILL_DIR}/v2ArchitectureBuildingBlocks.md

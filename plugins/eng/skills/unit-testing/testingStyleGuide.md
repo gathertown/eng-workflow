@@ -236,7 +236,7 @@ The isolated unit tests will now fail, because `removeSpaceUser` is no longer be
 
 #### Don't mix ideologies
 
-In Justin Searls' talk "Please don't mock me", he talks about [the risk of carelessly mixing mocking philosophies](https://youtu.be/Af4M8GMoxi4?si=0uT7N5zHyDNk-apu&t=553) (9:13 - 14:15), and concisely captures the tradeoffs of isolated vs social unit testing.
+In Justin Searls' talk "Please don't mock me", he talks about [the risk of carelessly mixing mocking philosophies](https://youtu.be/Af4M8GMoxi4?t=553) (9:13 - 14:15), and concisely captures the tradeoffs of isolated vs social unit testing.
 
 Social unit tests let us focus on behavior, isolated unit tests let us focus on contracts. As software engineers, we care about behavior at the end of the day. While both have strengths to their approach, we made an intentional choice to write Detroit-style tests at Gather. Being consistent in our use allows us to trust that when a test fails, it's because the behavior has changed.
 
@@ -667,7 +667,7 @@ jest.mocked(googleCalendar.listEvents).mockResolvedValue([
 ])
 ```
 
-We will borrow again from Justin Searls [here](https://youtu.be/Af4M8GMoxi4?si=ohsJ8ieLk6PUvB2f&t=891) (14:50 - 18:50) for an explanation. Wrapping 3rd party dependencies makes mocking easier, insulates the rest of our code from 3rd party details, and makes it slightly easier to swap out later.
+We will borrow again from Justin Searls [here](https://youtu.be/Af4M8GMoxi4?t=891) (14:50 - 18:50) for an explanation. Wrapping 3rd party dependencies makes mocking easier, insulates the rest of our code from 3rd party details, and makes it slightly easier to swap out later.
 
 ### Be judicious about "pre-checks"
 
@@ -1235,7 +1235,7 @@ jest.mock("src/utils", () => ({
 jest.mock("src/random")
 ```
 
-Justin Searls captures the reasoning very well [here](https://youtu.be/Af4M8GMoxi4?si=PzPP885s_Vadi7t0&t=295) (4:55 - 8:25). Basically, when a module is partially mocked, it becomes hard to determine the root cause when a test fails. Partial mocking means a failing test can signal either a behavior change or some contract change, and it's unclear which.
+Justin Searls captures the reasoning very well [here](https://youtu.be/Af4M8GMoxi4?t=295) (4:55 - 8:25). Basically, when a module is partially mocked, it becomes hard to determine the root cause when a test fails. Partial mocking means a failing test can signal either a behavior change or some contract change, and it's unclear which.
 
 Quite often, only a couple functions will "need" to be mocked, and those can often make sense living in a separate module. Since they need to be mocked anyway, it will then be more natural to create a `__mocks__` mock file and reuse it.
 
@@ -1514,7 +1514,7 @@ jest.mock("./qux")
 jest.mock("./foo")
 ```
 
-Related section of Justin Searls' talk [here](https://youtu.be/Af4M8GMoxi4?si=qsRuvoFxKxF4Io6o&t=1447) (24:05 - 26:07).
+Related section of Justin Searls' talk [here](https://youtu.be/Af4M8GMoxi4?t=1447) (24:05 - 26:07).
 
 ### Keep the SUT free of mocks
 
@@ -1571,8 +1571,8 @@ If you need to read or write private fields, or call private methods in a test, 
 
 ```ts
 // ❌ reaching into private state to set up and invoke
-Reflect.set(roomFilter, "ownMemberIdForVisibilityFallback", memberId)
-Reflect.set(roomFilter, "getVisibilityMemberInfo", () => ({ memberId }))
+Reflect.set(roomFilter, "fallbackMemberId", memberId)
+Reflect.set(roomFilter, "getViewerInfo", () => ({ memberId }))
 const result = (roomFilter as unknown as { isOwnMethod: (key: string) => boolean }).isOwnMethod(
   "Member",
 )
@@ -1587,8 +1587,8 @@ Replacing methods on the subject under test with `obj.method = () => ...` or `Re
 
 ```ts
 // ❌ overriding SUT methods to force a code path
-Reflect.set(roomFilter, "isSubscribedToModel", () => false)
-Reflect.set(roomFilter, "getVisibilityMemberInfo", () => ({ memberId }))
+Reflect.set(roomFilter, "isWatching", () => false)
+Reflect.set(roomFilter, "getViewerInfo", () => ({ memberId }))
 
 // ✅ configure the real system so the code path is exercised naturally
 const filter = createRoomFilter({ subscriptions: [], memberId })

@@ -89,7 +89,7 @@ digraph design {
 - Once you believe you understand what you're building, present the design
 - Scale each section to its complexity: a few sentences if straightforward, up to 200-300 words if nuanced
 - Ask after each section whether it looks right so far
-- Cover: architecture, components, data flow, error handling, testing, and last the PR stack
+- Cover: architecture, components, data flow, error handling, operations, testing, and last the PR stack
 - Be ready to go back and clarify if something doesn't make sense
 
 **Design with architecture blocks:**
@@ -115,6 +115,18 @@ Rules that follow:
 - For each unit, you should be able to answer: what does it do, how do you use it, and what does it depend on?
 - Can someone understand what a unit does without reading its internals? Can you change the internals without breaking consumers? If not, the boundaries need work.
 - Smaller, well-bounded units are also easier for you to work with - you reason better about code you can hold in context at once, and your edits are more reliable when files are focused. When a file grows large, that's often a signal that it's doing too much.
+
+**Design for operations:**
+
+Settle now what production has to report, because an alert can only read signals that already ship. Ad hoc queries over raw logs are for investigating, not for paging. Answer these for each new service, endpoint, job or client flow:
+
+- **What tells on-call it's broken?** Name each alert, its priority and the service it pages for.
+- **Which signal backs each alert?** A metric or a recorded series, not a query over raw logs at page time.
+- **RED.** Rate, errors and duration for each new request path or job. Add saturation where a resource can run out, like a queue or a pool. A client flow gets the same: the error rate and latency of the action the user sees.
+- **Cardinality.** Labels are small fixed sets. User ids, space ids and other unbounded values stay out of labels.
+- **What ships where.** The signals and alerts go in this design's PR stack, so they exist at launch.
+
+A design can conclude that no new telemetry is needed. It says so and why, for example that an existing alert already covers the path.
 
 **Working in existing codebases:**
 
@@ -144,6 +156,7 @@ The page carries, top to bottom:
 - A class diagram of the classes the design touches and how they call each other (see below).
 - The schema changes when the design adds or changes storage: tables, columns, indexes, Redis keys.
 - A table per axis the design settles, e.g. outcomes per version, which layers fire on one failed tap, the rules.
+- The operations table: each alert with its priority, the signal behind it and the PR that adds the signal. A design that needs none says why in one line.
 - A numbered Decisions table with the reason for each judgment call.
 - The PR stack, bottom up, one line each.
 - Rejected options with the reason, last.
@@ -185,6 +198,7 @@ After publishing, read the page with fresh eyes:
 4. **Ambiguity check:** Could any requirement be interpreted two different ways? If so, pick one and make it explicit.
 5. **Block check:** Does every new file map to one block? Does the logic sit on a model before a service? Does every class on the diagram have a summary? Fix the design.
 6. **Stack check:** Does any PR mix kinds, or split one idea in two? Fix the stack.
+7. **Operations check:** Does every alert name the signal behind it and the PR that adds it? Does any label carry an unbounded value? Fix the design.
 
 Fix any issues and republish. No need to re-review — just fix and move on.
 

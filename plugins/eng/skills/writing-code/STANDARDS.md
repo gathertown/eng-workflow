@@ -1917,7 +1917,7 @@ All telemetry for the observability vendor goes through the `gather-opentelemetr
 
 This is enforced by `no-restricted-imports` (static imports) plus `no-restricted-syntax` selectors (CommonJS `require()` and dynamic `import()`), so a direct import fails lint. The one sanctioned exception is the server APM bootstrap, which must load the agent at a precise time and carries a scoped `eslint-disable`.
 
-Names come from the registry. Every event, metric and attribute is declared in `modules/gather-opentelemetry-types/registry/`, and its `annotations.legacy.name` is the exact name the bridge call passes. When your repo has a `telemetry-authoring` skill, it has the steps, the facade for each platform, and the naming rules.
+Names come from the registry. Every event, metric and attribute is declared in `modules/gather-opentelemetry-types/registry/`, and its `annotations.legacy.name` is the exact name the bridge call passes. When your repo has a `gather-observability` skill, it has the steps, the facade for each platform, and the naming rules.
 
 ## Don't give every entity its own reaction on shared state
 
@@ -2238,8 +2238,8 @@ If your TODO is going to be addressed immediately in a follow-up PR, just attach
 An `ENG-1234` tag means the ticket tracks work someone still has to do. Use one on a TODO, a PR title, or a branch name only when that's true.
 
 ```ts
-// ❌ ENG-1156 shipped, so this TODO will never be done
-// TODO(ENG-1156): emails are redacted from logs here
+// ❌ ABC-123 shipped, so this TODO will never be done
+// TODO(ABC-123): emails are redacted from logs here
 
 // ✅
 // Emails are redacted here because we can't guarantee who reads these logs.

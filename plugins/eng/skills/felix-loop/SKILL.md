@@ -14,7 +14,7 @@ A single PR is just a stack of size one. The loop is the same either way; the st
 References (load on demand):
 
 - `gh` CLI / GraphQL command reference: [github-commands.md](github-commands.md)
-- Subagent prompt templates: [subagent-prompts.md](subagent-prompts.md)
+- Subagent prompt templates: [subagent-prompts.md](subagent-prompts.md), which loads with this skill. If it didn't load, read it before dispatching a subagent.
 - Gather/filter/gate/poll script: [nextAction.ts](nextAction.ts) (pure decisions in [nextActionCore.ts](nextActionCore.ts), tests in [nextActionCore.test.ts](nextActionCore.test.ts))
 
 ## The `nextAction.ts` script
@@ -573,3 +573,5 @@ Stack discovery, per-PR gathering, filtering, and polling all happen inside `nex
 ## Skill dependencies
 
 - **graphite-workflow** — every `gt` command and the non-negotiable defer-to-human list. Felix has standing permission for one item on it, resolving `gt restack` conflicts.
+
+@${CLAUDE_SKILL_DIR}/subagent-prompts.md

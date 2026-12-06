@@ -29,16 +29,18 @@ You MUST create a task for each of these items and complete them in order:
 2. **Research, all of it, before writing.** See [Research](#research).
 3. **Re-cut the stack** with the `pr-stack` skill. Record every change from the design's stack and why.
 4. **Write the doc.** See [The doc](#the-doc).
-5. **Prose pass.** Run the repo's prose skill, if it has one, on the whole doc and on every code comment in the diffs.
+5. **Prose pass.** Run the repo's prose skill, if it has one, on the whole doc, on every code comment in the diffs, and on every `it(...)` title the diffs add.
 6. **Self-review.** See [Self-review](#self-review).
 7. **Add the plan to the ticket.** Attach it if your tracker is connected. With no ticket, skip this and say so when you stop.
 8. **Stop.** See [Stop](#stop).
 
 ## Research
 
-Finish the research before writing the doc. What to open is your call. Research is done when every symbol the plan touches has its call sites listed with `file:line`, every claim inherited from the design has been checked against the code, and anything only a run can settle has been run: a probe test, a typecheck, a query. Probes are throwaway, so the HARD-GATE doesn't cover them. Write one only in a gitignored scratch path such as `.repo/local/tmp` or in a throwaway worktree, delete it once you have the result, and record only the finding in the doc. Facts are your job, never the user's.
+Finish the research before writing the doc. What to open is your call. Research is done when every symbol the plan touches has its call sites listed with `file:line`, and every claim inherited from the design has been checked against the code. Run a probe only for something risky or unknown that reading can't settle, such as whether a type pattern compiles at all or what a query returns. Running the plan's own tests or typechecking its diffs to confirm they work is the builder's job, even when a reviewer asks for it. Probes are throwaway, so the HARD-GATE doesn't cover them. Write one only in a gitignored scratch path such as `.repo/local/tmp` or in a throwaway worktree, delete it once you have the result, and record only the finding in the doc. Facts are your job, never the user's.
 
 Fan out `Explore` subagents when the sweep is wide, one per independent area, each brief naming the output it returns. Spot-check their reports.
+
+Every alert in the design's operations table has its signal traced: the series that exists today with its name, or the PR that adds it. A design that said no telemetry is needed gets the reason checked against the code.
 
 The doc may not contain "the agent will need to figure out", "TBD", or "verify during implementation". A fact that can't be settled becomes a Decisions row with the reason.
 
@@ -94,6 +96,7 @@ In a subagent, read the doc with fresh eyes:
 5. **Validation.** The typecheck and the test runs for the files each PR touches. A behavior change the tests can't reach gets a manual check step, written as what to do and what to see.
 6. **PR descriptions.** Each one links the ticket and the design. The bottom one has the stack summary.
 7. **Design link.** The links block has the design artifact URL.
+8. **Operations.** Every alert the design names has its signal and its rule in a PR of this stack, or already exists. No label carries an unbounded value.
 
 Fix issues inline. No re-review.
 

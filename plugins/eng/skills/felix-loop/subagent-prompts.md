@@ -6,7 +6,7 @@ Signal gathering (review threads, issue comments, CI check results) is no longer
 
 ## Fix Subagent
 
-Dispatched once per file group in Phase 7. Serial — never run fix subagents concurrently.
+Dispatched once per file group in Phase 2. Serial — never run fix subagents concurrently.
 
 ````
 Task: Address the following review feedback and CI issues in this PR.
@@ -90,7 +90,7 @@ The subagent reads the actual files, conventions, and skills itself; the parent 
 
 ## Test Fix Subagent
 
-Dispatched in Phase 7 when tests fail after a fix. One attempt.
+Dispatched in Phase 2 when tests fail after a fix. One attempt.
 
 ````
 Task: Fix test failures introduced by recent changes in this PR.

@@ -100,7 +100,7 @@ Every comment below shipped in a PR under his name. His review comment follows e
 | `// Required lazily: PhonePreview imports the deviceHub singleton, and a static import here would evaluate DeviceHub during this module's own import ... (4 lines)`           | `defer context to the shared place you make`                                                                         |
 | Same 5-line explanation of the platform-split fallback, in a third file                                                                                                       | `this is repeated way too many times. find ONE place to put it, and refer to that spot everywhere else.`             |
 | `// react-native-webrtc rejects with a plain { name, message, constraintName } object, and reports OS permission denial under SecurityError.` (in a test)                     | `tests are not the place to explain differences in native vs web; put that in the impl`                              |
-| `/** ... Extends Error so wrap-or-rethrow consumers keep the original. */`                                                                                                    | `provide BRIEF explanation why extends Error vs customErrorClass`                                                    |
+| `/** ... Extends Error so wrap-or-rethrow consumers keep the original. */`                                                                                                    | `provide BRIEF explanation why extends Error vs domainErrorClass`                                                    |
 | `{/* Its own control inside the card: a press here takes the action, not the card's details. */}`                                                                             | `delete comment`                                                                                                     |
 | A doc block with headings `# What a route may carry` / `# Where a screen goes` in `routes.ts`                                                                                 | `Delete from "A calendar event..." onward.` and `Run /no-ai-slop, /avoid-ai-writing, and /ste-writing on all prose.` |
 
@@ -199,7 +199,7 @@ This adds a more helpful error message to steer a forgetful engineer (read: me) 
 ```
 Track test runs in IDE. (#1237)
 
-I'm doing a little experiment with myself to try to calculate the ROI on driving through tests rather than through the browser. This tracks how many times your tests have run. You can opt into it by setting `TRACK_TEST_RUNS` as a env var in your test config. I doubt anyone will use it but me, but I lightly documented the purpose. This is meant as temporary code.
+I'm doing a little experiment with myself to try to calculate the ROI on driving through tests rather than through the browser. This tracks how many times your tests have run. You can opt into it by setting `COUNT_TEST_RUNS` as a env var in your test config. I doubt anyone will use it but me, but I lightly documented the purpose. This is meant as temporary code.
 ## Test Plan
 - [x] Works locally when setting the env var, file does not show in git.
 ```
@@ -258,9 +258,9 @@ Heuristic plus the fix:
 
 - `3+ boolean chains are always sus. If possible, I'd suggest grouping them into higher level concepts. e.g. [code] could be \`invoice.needsApproval\`, as a guess.`
 - `use \`.getOrThrow\` everywhere so you don't deal with \`?.\` everywhere. Seeing a bunch of \`?.\` should almost always be considered a design smell.`
-- `This test doesn't really do anything useful. Right now it's essentially testing stuff that's covered through type safety or the functionality of our test factory system. Instead, add a test of actual functionality of \`UserInvitation\`.`
+- `This test doesn't really do anything useful. Right now it's essentially testing stuff that's covered through type safety or the functionality of our test factory system. Instead, add a test of actual functionality of \`RoomInvitation\`.`
 - `Generally, I think the point here is that needing to do 3 things for setting up a single "unit" of functionality is a DX smell, where it would be better to provide ways to simplify that.`
-- `IMO the redundant tests add maintenance burden, I'd suggest putting it on \`LRUCache\` only, and let \`SimpleLRUCache\` be covered implicitly.`
+- `IMO the redundant tests add maintenance burden, I'd suggest putting it on \`BoundedCache\` only, and let \`SimpleBoundedCache\` be covered implicitly.`
 
 A bare link when the rule is already written down:
 
@@ -301,7 +301,7 @@ On agent-written prose, 2026:
 - `ai slop, simplify`
 - `this is word vomit, clean it up`
 - `too much context, defer`
-- `provide BRIEF explanation why \`extends Error\` vs \`customErrorClass\``
+- `provide BRIEF explanation why \`extends Error\` vs \`domainErrorClass\``
 - `Don't need "platform-neutral", it is or it isn't.`
 - `most of this generally should be the explanation of \`CameraError\`, not this static method`
 - `eh, not a useful test, delete.`

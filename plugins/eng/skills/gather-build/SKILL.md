@@ -100,7 +100,7 @@ Run every step of every PR's `## Test Plan` that a machine can run. Running them
 - Start any run longer than about 15 minutes, like mobile E2E or a full suite, from the main thread with `run_in_background`. A background command started in a subagent dies when the subagent finishes.
 - Check a box only for a step that ran and passed. Every checked box maps to a line under `## Validation`. A step you couldn't run stays unchecked, with the reason in the doc.
 - A UI change gets screenshots in its PR description.
-- A gated PR earns its gate line from the real command, e.g. `yarn verify:webhooks` for a `webhook-e2e-gate` check.
+- A gated PR earns its gate line by running the command its gate check names.
 
 Before submitting, audit the boxes. Go through every checked box and find its run in the progress doc. Uncheck any box that has none.
 

@@ -368,13 +368,9 @@ const isBotChrome = (comment: RawIssueComment): boolean =>
 const isFelixOwnComment = (comment: RawIssueComment): boolean =>
   comment.body.startsWith(FELIX_PREFIX)
 
-// Issue (timeline) comments have no per-comment "addressed" marker the way a review thread has
-// a `[felix]` reply — GitHub's issue-comments API isn't threaded, so there's no reliable signal
-// that a *specific* human comment was handled. `last_check_timestamp` is therefore parent-owned:
-// this script only ever fetches comments after it and never advances it itself (see nextAction.ts
-// — it deliberately leaves that field alone). Only the felix-loop skill's Phase 9 bookkeeping
-// advances it, and only once it has actually acted on (or explicitly triaged) this round's
-// comments — otherwise an unaddressed comment would silently stop being fetched.
+// GitHub doesn't thread issue comments, so nothing marks one handled the way a `[felix]` reply
+// marks a review thread. Only the skill advances `last_check_timestamp`, in Phases 1 and 4 after it
+// acts on a round's comments, or an unhandled one would stop being fetched.
 export const filterIssueComments = (
   prNumber: number,
   branch: string,

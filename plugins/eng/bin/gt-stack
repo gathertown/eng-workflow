@@ -10649,14 +10649,14 @@ var require_commonjs2 = __commonJS({
   "node_modules/@oclif/core/node_modules/brace-expansion/dist/commonjs/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
-    exports2.EXPANSION_MAX_REWRITES = exports2.EXPANSION_MAX_DEPTH = exports2.EXPANSION_MAX_LENGTH = exports2.EXPANSION_MAX = void 0;
+    exports2.EXPANSION_MAX_STEPS = exports2.EXPANSION_MAX_REWRITES = exports2.EXPANSION_MAX_DEPTH = exports2.EXPANSION_MAX_LENGTH = exports2.EXPANSION_MAX = void 0;
     exports2.expand = expand;
     var balanced_match_1 = require_commonjs();
-    var escSlash = "\0SLASH" + Math.random() + "\0";
-    var escOpen = "\0OPEN" + Math.random() + "\0";
-    var escClose = "\0CLOSE" + Math.random() + "\0";
-    var escComma = "\0COMMA" + Math.random() + "\0";
-    var escPeriod = "\0PERIOD" + Math.random() + "\0";
+    var escSlash = "\0SLASH" + Math.random().toFixed(16) + "\0";
+    var escOpen = "\0OPEN" + Math.random().toFixed(16) + "\0";
+    var escClose = "\0CLOSE" + Math.random().toFixed(16) + "\0";
+    var escComma = "\0COMMA" + Math.random().toFixed(16) + "\0";
+    var escPeriod = "\0PERIOD" + Math.random().toFixed(16) + "\0";
     var escSlashPattern = new RegExp(escSlash, "g");
     var escOpenPattern = new RegExp(escOpen, "g");
     var escClosePattern = new RegExp(escClose, "g");
@@ -10671,6 +10671,8 @@ var require_commonjs2 = __commonJS({
     exports2.EXPANSION_MAX_LENGTH = 4e6;
     exports2.EXPANSION_MAX_DEPTH = 1e3;
     exports2.EXPANSION_MAX_REWRITES = 1e3;
+    exports2.EXPANSION_MAX_STEPS = 2e7;
+    var CALL_STEPS = 16;
     function numeric(str) {
       return !isNaN(str) ? parseInt(str, 10) : str.charCodeAt(0);
     }
@@ -10685,11 +10687,70 @@ var require_commonjs2 = __commonJS({
         target.push(items[i]);
       }
     }
-    function parseCommaParts(str) {
+    function balancedWithBudget(str, masked, budget) {
+      if (budget.remaining < 0) {
+        return void 0;
+      }
+      const r = (0, balanced_match_1.range)("{", "}", masked);
+      const unmatched = r !== void 0 && masked.indexOf("{") < r[0];
+      budget.remaining -= r && !unmatched ? r[1] + 1 : str.length;
+      if (!r || budget.remaining < 0) {
+        return void 0;
+      }
+      return {
+        end: r[1],
+        pre: str.slice(0, r[0]),
+        body: str.slice(r[0] + 1, r[1]),
+        post: str.slice(r[1] + 1),
+        unmatched
+      };
+    }
+    function maskUnmatchedOpens(masked, budget) {
+      budget.remaining -= masked.length;
+      const open = [];
+      for (let i = 0; i < masked.length; i++) {
+        const c = masked.charCodeAt(i);
+        if (c === 123) {
+          open.push(i);
+        } else if (c === 125 && open.length) {
+          open.pop();
+        }
+      }
+      let out = "";
+      let last = 0;
+      for (let i = 0; i < open.length; i++) {
+        const at = open[i];
+        out += masked.slice(last, at) + "\0";
+        last = at + 1;
+      }
+      return out + masked.slice(last);
+    }
+    function commaSetFollows(str, budget) {
+      budget.remaining -= str.length;
+      if (budget.remaining < 0) {
+        return false;
+      }
+      let close = false;
+      for (let i = str.length - 1; i >= 0; i--) {
+        const c = str.charCodeAt(i);
+        if (c === 125) {
+          close = true;
+        } else if (c === 10 || c === 13 || c === 8232 || c === 8233) {
+          close = false;
+        } else if (c === 44 && close && str.charCodeAt(i + 1) !== 44) {
+          return true;
+        }
+      }
+      return false;
+    }
+    function parseCommaParts(str, budget) {
       const parts = [];
       let carry = "";
       for (; ; ) {
-        const m = (0, balanced_match_1.balanced)("{", "}", str);
+        const m = balancedWithBudget(str, str, budget);
+        if (budget.remaining < 0) {
+          return void 0;
+        }
         if (!m) {
           const tail2 = str.split(",");
           tail2[0] = carry + tail2[0];
@@ -10709,15 +10770,22 @@ var require_commonjs2 = __commonJS({
         str = post;
       }
     }
+    function bound(value, fallback) {
+      return value === void 0 || isNaN(value) ? fallback : value;
+    }
     function expand(str, options = {}) {
       if (!str) {
         return [];
       }
-      const { max = exports2.EXPANSION_MAX, maxLength = exports2.EXPANSION_MAX_LENGTH, maxDepth = exports2.EXPANSION_MAX_DEPTH, maxRewrites = exports2.EXPANSION_MAX_REWRITES } = options;
+      const max = bound(options.max, exports2.EXPANSION_MAX);
+      const maxLength = bound(options.maxLength, exports2.EXPANSION_MAX_LENGTH);
+      const maxDepth = bound(options.maxDepth, exports2.EXPANSION_MAX_DEPTH);
+      const maxRewrites = bound(options.maxRewrites, exports2.EXPANSION_MAX_REWRITES);
+      const maxSteps = bound(options.maxSteps, exports2.EXPANSION_MAX_STEPS);
       if (str.slice(0, 2) === "{}") {
         str = "\\{\\}" + str.slice(2);
       }
-      return expand_(escapeBraces(str), max, maxLength, maxDepth, 0, maxRewrites, true).map(unescapeBraces);
+      return expand_(escapeBraces(str), max, maxLength, maxDepth, 0, maxRewrites, { remaining: maxSteps }, true).map(unescapeBraces);
     }
     function embrace(str) {
       return "{" + str + "}";
@@ -10731,25 +10799,32 @@ var require_commonjs2 = __commonJS({
     function gte(i, y) {
       return i >= y;
     }
-    function combine(acc, pre, values, max, maxLength, dropEmpties) {
+    function combine(acc, pre, values, max, maxLength, dropEmpties, budget) {
       const out = [];
       let length = 0;
-      for (let a = 0; a < acc.length; a++) {
-        for (let v = 0; v < values.length; v++) {
+      let nonEmpty;
+      outer: for (let a = 0; a < acc.length; a++) {
+        const prefix = acc[a] + pre;
+        let vs = values;
+        if (dropEmpties && !prefix) {
+          if (!nonEmpty)
+            nonEmpty = values.filter((v) => v);
+          vs = nonEmpty;
+        }
+        for (let v = 0; v < vs.length; v++) {
           if (out.length >= max)
-            return out;
-          const expansion = acc[a] + pre + values[v];
-          if (dropEmpties && !expansion)
-            continue;
+            break outer;
+          const expansion = prefix + vs[v];
           if (length + expansion.length > maxLength)
-            return out;
+            break outer;
           out.push(expansion);
           length += expansion.length;
         }
       }
+      budget.remaining -= out.length;
       return out;
     }
-    function expandSequence(body, isAlphaSequence, max, maxLength) {
+    function expandSequence(body, isAlphaSequence, max, maxLength, budget) {
       const n = body.split(/\.\./);
       const N = [];
       if (n[0] === void 0 || n[1] === void 0) {
@@ -10766,8 +10841,13 @@ var require_commonjs2 = __commonJS({
         test = gte;
       }
       const pad3 = n.some(isPadded);
+      const cost = pad3 ? width : 1;
       let length = 0;
       for (let i = x; test(i, y) && N.length < max; i += incr) {
+        budget.remaining -= cost;
+        if (budget.remaining < 0) {
+          return void 0;
+        }
         let c;
         if (isAlphaSequence) {
           c = String.fromCharCode(i);
@@ -10795,7 +10875,8 @@ var require_commonjs2 = __commonJS({
       }
       return N;
     }
-    function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, isTop) {
+    function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTop) {
+      budget.remaining -= CALL_STEPS;
       if (depth > maxDepth) {
         return [str];
       }
@@ -10803,18 +10884,24 @@ var require_commonjs2 = __commonJS({
       let rewrites = 0;
       let dropEmpties = false;
       let firstGroup = true;
+      let masked = str;
       for (; ; ) {
-        const m = (0, balanced_match_1.balanced)("{", "}", str);
+        const m = balancedWithBudget(str, masked, budget);
         if (!m) {
-          return combine(acc, str, [""], max, maxLength, dropEmpties);
+          return combine(acc, str, [""], max, maxLength, dropEmpties, budget);
+        }
+        if (m.unmatched) {
+          masked = maskUnmatchedOpens(masked, budget);
         }
         const pre = m.pre;
+        const literal = () => combine(acc, pre + "{" + m.body + "}" + m.post, [""], max, maxLength, dropEmpties, budget);
         if (/\$$/.test(pre)) {
-          acc = combine(acc, pre + "{" + m.body + "}", [""], max, maxLength, dropEmpties && !m.post.length);
+          acc = combine(acc, pre + "{" + m.body + "}", [""], max, maxLength, dropEmpties && !m.post.length, budget);
           firstGroup = false;
           if (!m.post.length)
             break;
           str = m.post;
+          masked = masked.slice(m.end + 1);
           continue;
         }
         const isNumericSequence = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/.test(m.body);
@@ -10822,13 +10909,14 @@ var require_commonjs2 = __commonJS({
         const isSequence = isNumericSequence || isAlphaSequence;
         const isOptions = m.body.indexOf(",") >= 0;
         if (!isSequence && !isOptions) {
-          if (rewrites < maxRewrites && m.post.match(/,(?!,).*\}/)) {
+          if (rewrites < maxRewrites && commaSetFollows(m.post, budget)) {
             rewrites++;
             str = m.pre + "{" + m.body + escClose + m.post;
+            masked = masked.slice(0, m.end) + escClose + masked.slice(m.end + 1);
             isTop = true;
             continue;
           }
-          return combine(acc, pre + "{" + m.body + "}" + m.post, [""], max, maxLength, dropEmpties);
+          return literal();
         }
         if (firstGroup) {
           dropEmpties = isTop && !isSequence;
@@ -10836,16 +10924,30 @@ var require_commonjs2 = __commonJS({
         }
         let values;
         if (isSequence) {
-          values = expandSequence(m.body, isAlphaSequence, max, maxLength);
+          values = expandSequence(m.body, isAlphaSequence, max, maxLength, budget);
+          if (!values) {
+            return literal();
+          }
         } else {
-          let n = parseCommaParts(m.body);
+          let n = parseCommaParts(m.body, budget);
+          if (!n) {
+            return literal();
+          }
           if (n.length === 1 && n[0] !== void 0) {
-            n = expand_(n[0], max, maxLength, maxDepth, depth + 1, maxRewrites, false).map(embrace);
+            n = expand_(n[0], max, maxLength, maxDepth, depth + 1, maxRewrites, budget, false).map(embrace);
+            if (budget.remaining < 0) {
+              return literal();
+            }
             if (n.length === 1) {
-              acc = combine(acc, pre + n[0], [""], max, maxLength, dropEmpties && !m.post.length);
+              const next2 = combine(acc, pre + n[0], [""], max, maxLength, dropEmpties && !m.post.length, budget);
+              if (budget.remaining < 0) {
+                return literal();
+              }
+              acc = next2;
               if (!m.post.length)
                 break;
               str = m.post;
+              masked = masked.slice(m.end + 1);
               continue;
             }
           }
@@ -10858,7 +10960,10 @@ var require_commonjs2 = __commonJS({
           values = [];
           let valuesLength = 0;
           outer: for (let j = 0; j < n.length; j++) {
-            const expanded = expand_(n[j], max, maxLength, maxDepth, depth + 1, maxRewrites, false);
+            const expanded = expand_(n[j], max, maxLength, maxDepth, depth + 1, maxRewrites, budget, false);
+            if (budget.remaining < 0) {
+              return literal();
+            }
             for (let k = 0; k < expanded.length; k++) {
               const v = expanded[k];
               if (dropsEmpties && !v)
@@ -10871,10 +10976,15 @@ var require_commonjs2 = __commonJS({
             }
           }
         }
-        acc = combine(acc, pre, values, max, maxLength, dropEmpties && !m.post.length);
+        const next = combine(acc, pre, values, max, maxLength, dropEmpties && !m.post.length, budget);
+        if (budget.remaining < 0) {
+          return literal();
+        }
+        acc = next;
         if (!m.post.length)
           break;
         str = m.post;
+        masked = masked.slice(m.end + 1);
       }
       return acc;
     }
@@ -14144,7 +14254,7 @@ var require_picomatch = __commonJS({
     var parse = require_parse2();
     var utils = require_utils2();
     var constants = require_constants2();
-    var isObject3 = (val) => val && typeof val === "object" && !Array.isArray(val);
+    var isObject2 = (val) => val && typeof val === "object" && !Array.isArray(val);
     var picomatch = (glob3, options, returnState = false) => {
       if (Array.isArray(glob3)) {
         const fns = glob3.map((input) => picomatch(input, options, returnState));
@@ -14157,7 +14267,7 @@ var require_picomatch = __commonJS({
         };
         return arrayMatcher;
       }
-      const isState = isObject3(glob3) && glob3.tokens && glob3.input;
+      const isState = isObject2(glob3) && glob3.tokens && glob3.input;
       if (glob3 === "" || typeof glob3 !== "string" && !isState) {
         throw new TypeError("Expected pattern to be a non-empty string");
       }
@@ -19628,10 +19738,10 @@ var require_fpHelpers = __commonJS({
     var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var fpHelpers_exports = {};
     __export2(fpHelpers_exports, {
-      assertNotNil: () => assertNotNil3,
+      assertNotNil: () => assertNotNil2,
       isNil: () => isNil3,
       isNotNil: () => isNotNil3,
-      isObject: () => isObject3,
+      isObject: () => isObject2,
       isUndefined: () => isUndefined3,
       just: () => just3,
       mapReduceKeysIntoObject: () => mapReduceKeysIntoObject3
@@ -19640,7 +19750,7 @@ var require_fpHelpers = __commonJS({
     var isNil3 = (value) => value === null || value === void 0;
     var isNotNil3 = (value) => value !== null && value !== void 0;
     var isUndefined3 = (value) => value === void 0;
-    var isObject3 = (val) => val !== null && typeof val === "object";
+    var isObject2 = (val) => val !== null && typeof val === "object";
     var mapReduceKeysIntoObject3 = (keys4, transform) => keys4.reduce(
       (acc, key) => {
         acc[key] = transform(key);
@@ -19650,7 +19760,7 @@ var require_fpHelpers = __commonJS({
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
       {}
     );
-    var assertNotNil3 = (x, message = "value is nullish") => {
+    var assertNotNil2 = (x, message = "value is nullish") => {
       if (x !== null && x !== void 0) return;
       const error = new Error(message);
       const internalJestCallThatIndicatesDeepComparison = "deepCyclicCopyObject";
@@ -19688,7 +19798,7 @@ See notes in the stack trace on \`assertNotNil\` for more detail.
       throw error;
     };
     var just3 = (x, message = "Expected something, got nothing") => {
-      assertNotNil3(x, message);
+      assertNotNil2(x, message);
       return x;
     };
   }
@@ -19720,7 +19830,7 @@ var require_MobXPerfTimelineRecorder = __commonJS({
       default: () => MobXPerfTimelineRecorder2
     });
     module2.exports = __toCommonJS2(MobXPerfTimelineRecorder_exports);
-    var import_fpHelpers8 = require_fpHelpers();
+    var import_fpHelpers7 = require_fpHelpers();
     var keyFor = (name, type3) => `${type3}:${name}`;
     var RingBuffer = class {
       entries;
@@ -19761,22 +19871,22 @@ var require_MobXPerfTimelineRecorder = __commonJS({
        * Record a single MobX reaction or autorun execution. No-op when not active.
        */
       recordExecution(name, duration, type3) {
-        if ((0, import_fpHelpers8.isNil)(this.ringBuffer)) return;
+        if ((0, import_fpHelpers7.isNil)(this.ringBuffer)) return;
         const key = keyFor(name, type3);
-        if ((0, import_fpHelpers8.isNil)(this.currentBucket[key])) {
+        if ((0, import_fpHelpers7.isNil)(this.currentBucket[key])) {
           this.currentBucket[key] = { duration: 0, count: 0 };
         }
         this.currentBucket[key].duration += duration;
         this.currentBucket[key].count += 1;
       }
       /**
-       * Read all entries in the ring buffer (oldest first). For dump/export in a future PR.
+       * Read all entries in the ring buffer, oldest first.
        */
       getEntries() {
         return this.ringBuffer?.getEntries() ?? [];
       }
       flushCurrentBucketToRingBuffer() {
-        if ((0, import_fpHelpers8.isNil)(this.ringBuffer)) return;
+        if ((0, import_fpHelpers7.isNil)(this.ringBuffer)) return;
         this.ringBuffer.push({ timestampMs: Date.now(), data: this.currentBucket });
         this.currentBucket = {};
       }
@@ -26456,8 +26566,8 @@ var require_MobXPerfMetricSideEffectWatcher = __commonJS({
       default: () => MobXPerfMetricSideEffectWatcher2
     });
     module2.exports = __toCommonJS2(MobXPerfMetricSideEffectWatcher_exports);
-    var import_ramda9 = require_src3();
-    var import_fpHelpers8 = require_fpHelpers();
+    var import_ramda8 = require_src3();
+    var import_fpHelpers7 = require_fpHelpers();
     var MobXPerfMetricSideEffectWatcher2 = class {
       _isActive = false;
       totalCreatedCount = 0;
@@ -26483,7 +26593,7 @@ var require_MobXPerfMetricSideEffectWatcher = __commonJS({
         ++this.totalExecutionCount;
         this.totalDuration += duration;
         if (this.keepExecutionDetailedData) {
-          if ((0, import_fpHelpers8.isNil)(this.executionDetailedData[name])) {
+          if ((0, import_fpHelpers7.isNil)(this.executionDetailedData[name])) {
             this.executionDetailedData[name] = { duration: 0, count: 0 };
           }
           this.executionDetailedData[name].duration += duration;
@@ -26491,7 +26601,7 @@ var require_MobXPerfMetricSideEffectWatcher = __commonJS({
         }
         if (duration > 5) {
           ++this.totalSlowExecutionCount5ms;
-          if ((0, import_fpHelpers8.isNotNil)(this.onExcessiveDurationCallback)) {
+          if ((0, import_fpHelpers7.isNotNil)(this.onExcessiveDurationCallback)) {
             this.onExcessiveDurationCallback(name, duration);
           }
         }
@@ -26512,10 +26622,10 @@ var require_MobXPerfMetricSideEffectWatcher = __commonJS({
       // Returns the execution data for the top `limit` labels by count, or all labels if `limit` is undefined.
       getExecutionDetailedDataLimitByCount(limit) {
         if (!this.keepExecutionDetailedData) return [];
-        if ((0, import_fpHelpers8.isNil)(limit)) return Object.entries(this.executionDetailedData);
-        return (0, import_ramda9.take)(
+        if ((0, import_fpHelpers7.isNil)(limit)) return Object.entries(this.executionDetailedData);
+        return (0, import_ramda8.take)(
           limit,
-          (0, import_ramda9.sortBy)(([_, record]) => -record.count, Object.entries(this.executionDetailedData))
+          (0, import_ramda8.sortBy)(([_, record]) => -record.count, Object.entries(this.executionDetailedData))
         );
       }
       clearExecutionDetailedData() {
@@ -26651,8 +26761,8 @@ var require_mobxReactionErrors = __commonJS({
       resetMobxReactionErrorReportingForTesting: () => resetMobxReactionErrorReportingForTesting2
     });
     module2.exports = __toCommonJS2(mobxReactionErrors_exports);
-    var import_errors6 = require_errors3();
-    var import_fpHelpers8 = require_fpHelpers();
+    var import_errors4 = require_errors3();
+    var import_fpHelpers7 = require_fpHelpers();
     var MOBX_REACTION_ERROR_PREFIX2 = "[MobxReactionError]";
     var mobxReactionErrorMessage2 = (reactionName) => `${MOBX_REACTION_ERROR_PREFIX2} ${reactionName}`;
     var MobxReactionKind2 = {
@@ -26681,8 +26791,8 @@ var require_mobxReactionErrors = __commonJS({
     var reportMobxReactionError2 = (error, context) => {
       try {
         const suppressedCount = throttledSuppressedCount(context.reactionName);
-        if ((0, import_fpHelpers8.isUndefined)(suppressedCount)) return;
-        sink((0, import_errors6.guaranteedError)(error), { ...context, suppressedCount });
+        if ((0, import_fpHelpers7.isUndefined)(suppressedCount)) return;
+        sink((0, import_errors4.guaranteedError)(error), { ...context, suppressedCount });
       } catch {
       }
     };
@@ -26721,7 +26831,7 @@ var require_promises = __commonJS({
       tryCatchAsync: () => tryCatchAsync3
     });
     module2.exports = __toCommonJS2(promises_exports);
-    var import_errors6 = require_errors3();
+    var import_errors4 = require_errors3();
     var fireAndForget3 = (promise, errorMessage, onError) => {
       const actualPromise = typeof promise === "function" ? promise() : promise;
       actualPromise.catch((error) => {
@@ -26729,7 +26839,7 @@ var require_promises = __commonJS({
           onError(error);
         } else {
           console.error(
-            `[Fire-and-forget promise rejected]${errorMessage ? ` ${errorMessage}:` : ""} ${(0, import_errors6.guaranteedError)(error).message}`,
+            `[Fire-and-forget promise rejected]${errorMessage ? ` ${errorMessage}:` : ""} ${(0, import_errors4.guaranteedError)(error).message}`,
             error
           );
         }
@@ -26799,30 +26909,30 @@ var require_helpers = __commonJS({
       MobXPerfMetricSideEffectWatcher: () => import_MobXPerfMetricSideEffectWatcher.default,
       MobXPerfTimelineRecorder: () => import_MobXPerfTimelineRecorder.default,
       MobxReactionKind: () => import_mobxReactionErrors.MobxReactionKind,
-      assertNotNil: () => import_fpHelpers8.assertNotNil,
-      createErrorClass: () => import_errors6.createErrorClass,
+      assertNotNil: () => import_fpHelpers7.assertNotNil,
+      createErrorClass: () => import_errors4.createErrorClass,
       deferredPromise: () => import_promises2.deferredPromise,
       fireAndForget: () => import_promises2.fireAndForget,
-      getDefaultMessage: () => import_errors6.getDefaultMessage,
-      guaranteedError: () => import_errors6.guaranteedError,
-      isError: () => import_errors6.isError,
-      isNil: () => import_fpHelpers8.isNil,
-      isNotNil: () => import_fpHelpers8.isNotNil,
-      isObject: () => import_fpHelpers8.isObject,
-      isUndefined: () => import_fpHelpers8.isUndefined,
-      just: () => import_fpHelpers8.just,
-      mapReduceKeysIntoObject: () => import_fpHelpers8.mapReduceKeysIntoObject,
+      getDefaultMessage: () => import_errors4.getDefaultMessage,
+      guaranteedError: () => import_errors4.guaranteedError,
+      isError: () => import_errors4.isError,
+      isNil: () => import_fpHelpers7.isNil,
+      isNotNil: () => import_fpHelpers7.isNotNil,
+      isObject: () => import_fpHelpers7.isObject,
+      isUndefined: () => import_fpHelpers7.isUndefined,
+      just: () => import_fpHelpers7.just,
+      mapReduceKeysIntoObject: () => import_fpHelpers7.mapReduceKeysIntoObject,
       mobxReactionErrorMessage: () => import_mobxReactionErrors.mobxReactionErrorMessage,
       registerMobxReactionErrorSink: () => import_mobxReactionErrors.registerMobxReactionErrorSink,
       reportMobxReactionError: () => import_mobxReactionErrors.reportMobxReactionError,
       resetMobxReactionErrorReportingForTesting: () => import_mobxReactionErrors.resetMobxReactionErrorReportingForTesting,
-      suppressError: () => import_errors6.suppressError,
-      suppressSyncError: () => import_errors6.suppressSyncError,
+      suppressError: () => import_errors4.suppressError,
+      suppressSyncError: () => import_errors4.suppressSyncError,
       tryCatchAsync: () => import_promises2.tryCatchAsync
     });
     module2.exports = __toCommonJS2(helpers_exports);
-    var import_errors6 = require_errors3();
-    var import_fpHelpers8 = require_fpHelpers();
+    var import_errors4 = require_errors3();
+    var import_fpHelpers7 = require_fpHelpers();
     var import_MobXActionPerfTimelineRecorder = require_MobXActionPerfTimelineRecorder();
     var import_MobXPerfMetricAutorunWatcher = __toESM2(require_MobXPerfMetricAutorunWatcher());
     var import_MobXPerfMetricReactionWatcher = __toESM2(require_MobXPerfMetricReactionWatcher());
@@ -26830,50 +26940,6 @@ var require_helpers = __commonJS({
     var import_MobXPerfTimelineRecorder = __toESM2(require_MobXPerfTimelineRecorder());
     var import_mobxReactionErrors = require_mobxReactionErrors();
     var import_promises2 = require_promises();
-  }
-});
-
-// node_modules/lodash.isplainobject/index.js
-var require_lodash = __commonJS({
-  "node_modules/lodash.isplainobject/index.js"(exports2, module2) {
-    var objectTag = "[object Object]";
-    function isHostObject(value) {
-      var result = false;
-      if (value != null && typeof value.toString != "function") {
-        try {
-          result = !!(value + "");
-        } catch (e) {
-        }
-      }
-      return result;
-    }
-    function overArg(func, transform) {
-      return function(arg) {
-        return func(transform(arg));
-      };
-    }
-    var funcProto = Function.prototype;
-    var objectProto = Object.prototype;
-    var funcToString = funcProto.toString;
-    var hasOwnProperty = objectProto.hasOwnProperty;
-    var objectCtorString = funcToString.call(Object);
-    var objectToString = objectProto.toString;
-    var getPrototype = overArg(Object.getPrototypeOf, Object);
-    function isObjectLike(value) {
-      return !!value && typeof value == "object";
-    }
-    function isPlainObject(value) {
-      if (!isObjectLike(value) || objectToString.call(value) != objectTag || isHostObject(value)) {
-        return false;
-      }
-      var proto = getPrototype(value);
-      if (proto === null) {
-        return true;
-      }
-      var Ctor = hasOwnProperty.call(proto, "constructor") && proto.constructor;
-      return typeof Ctor == "function" && Ctor instanceof Ctor && funcToString.call(Ctor) == objectCtorString;
-    }
-    module2.exports = isPlainObject;
   }
 });
 
@@ -30372,7 +30438,7 @@ var require_vendor_extra = __commonJS({
         "use strict";
         var util = require("util");
         var toRegexRange = require_to_regex_range();
-        var isObject3 = (val) => val !== null && typeof val === "object" && !Array.isArray(val);
+        var isObject2 = (val) => val !== null && typeof val === "object" && !Array.isArray(val);
         var transform = (toNumber) => {
           return (value) => toNumber === true ? Number(value) : String(value);
         };
@@ -30541,14 +30607,14 @@ var require_vendor_extra = __commonJS({
           if (typeof step === "function") {
             return fill(start, end, 1, { transform: step });
           }
-          if (isObject3(step)) {
+          if (isObject2(step)) {
             return fill(start, end, 0, step);
           }
           let opts = __spreadValues({}, options);
           if (opts.capture === true) opts.wrap = true;
           step = step || opts.step || 1;
           if (!isNumber(step)) {
-            if (step != null && !isObject3(step)) return invalidStep(step, opts);
+            if (step != null && !isObject2(step)) return invalidStep(step, opts);
             return fill(start, end, 1, step);
           }
           if (isNumber(start) && isNumber(end)) {
@@ -32457,7 +32523,7 @@ var require_vendor_extra = __commonJS({
         var parse3 = require_parse22();
         var utils = require_utils22();
         var constants = require_constants22();
-        var isObject3 = (val) => val && typeof val === "object" && !Array.isArray(val);
+        var isObject2 = (val) => val && typeof val === "object" && !Array.isArray(val);
         var picomatch = (glob22, options, returnState = false) => {
           if (Array.isArray(glob22)) {
             const fns = glob22.map((input) => picomatch(input, options, returnState));
@@ -32470,7 +32536,7 @@ var require_vendor_extra = __commonJS({
             };
             return arrayMatcher;
           }
-          const isState = isObject3(glob22) && glob22.tokens && glob22.input;
+          const isState = isObject2(glob22) && glob22.tokens && glob22.input;
           if (glob22 === "" || typeof glob22 !== "string" && !isState) {
             throw new TypeError("Expected pattern to be a non-empty string");
           }
@@ -50286,21 +50352,7 @@ var trim = !hasProtoTrim || /* @__PURE__ */ ws.trim() || !/* @__PURE__ */ zeroWi
 var trim_default = trim;
 
 // modules/gather-common-including-video/src/fpHelpers.ts
-var import_helpers3 = __toESM(require_helpers());
-
-// modules/gather-common-including-video/src/tsUtils.ts
-var import_lodash = __toESM(require_lodash());
 var import_helpers = __toESM(require_helpers());
-var import_helpers2 = __toESM(require_helpers());
-var { getOwnEnumerableNonNumericKeysES6 } = /* @__PURE__ */ (() => {
-  const isNonNumericKey = (key) => key !== String(parseFloat(key));
-  const getOwnEnumerableNonNumericKeysES62 = (obj) => Object.getOwnPropertyNames(obj).filter(
-    (key) => obj.propertyIsEnumerable(key) && isNonNumericKey(key)
-  );
-  return { getOwnEnumerableNonNumericKeysES6: getOwnEnumerableNonNumericKeysES62 };
-})();
-
-// modules/gather-common-including-video/src/fpHelpers.ts
 var getId = prop_default("id");
 var idsOf = pluck_default("id");
 var namesOf = pluck_default("name");
@@ -50312,11 +50364,11 @@ var isEmptyAllowingNil = (value) => {
 var isEmpty = isEmptyAllowingNil;
 var hasLength = (value) => typeof value === "string" || Array.isArray(value) || ArrayBuffer.isView(value);
 var isNotEmpty = (value) => !isEmptyAllowingNil(value);
-var isNotNilAndNotEmpty = (x) => (0, import_helpers3.isNotNil)(x) && !isEmptyAllowingNil(x);
-var isNotNilAndEmpty = (x) => (0, import_helpers3.isNotNil)(x) && isEmptyAllowingNil(x);
+var isNotNilAndNotEmpty = (x) => (0, import_helpers.isNotNil)(x) && !isEmptyAllowingNil(x);
+var isNotNilAndEmpty = (x) => (0, import_helpers.isNotNil)(x) && isEmptyAllowingNil(x);
 var isNilOrEmpty = (x) => !isNotNilAndNotEmpty(x);
 var isBlank = (x) => is_default(String, x) ? isNotNilAndEmpty(trim_default(x)) : is_default(Boolean, x) ? !x : x === void 0 || x === null ? true : isNotNilAndEmpty(x);
-var compactNil = reject_default(import_helpers3.isNil);
+var compactNil = reject_default(import_helpers.isNil);
 var doIt = (fn) => fn();
 var pipeAsync = pipeWith_default(async (f, res) => f(await res));
 var sortNumbers = sort_default(subtract_default);
@@ -50403,7 +50455,7 @@ var askYesNoQuestionWithDefault = async (prompt, defaultYes) => {
 };
 var getOutput = async (cmd) => {
   const processOutput = await cmd;
-  if ((0, import_helpers3.isNil)(processOutput)) {
+  if ((0, import_helpers.isNil)(processOutput)) {
     console.error("tried to get shell output of unmocked zx ($) command");
     console.log("Received command:", formatShellCommandForMocking(...$._lastCommand));
     throw new Error("tried to get shell output of unmocked zx ($) command");
@@ -50428,7 +50480,7 @@ var nonEmptyResponse = ifElse_default(
 var formatShellCommandForMocking = (pieces, ...args) => isEmpty(args) ? pieces[0] : [pieces, ...args];
 
 // modules/gather-cli/src/logger.ts
-var Logger2 = console;
+var Logger = console;
 
 // modules/gather-cli/src/gitFlow/gitRepo.ts
 var currentBranch = async () => await getOutputSilent(() => $`git rev-parse --abbrev-ref HEAD`);
@@ -50440,13 +50492,13 @@ var isInWorktree = async () => {
 var verifyNoUncommittedChangesOrThrow = async () => {
   const changes = await getOutputSilent(() => $`git status --porcelain=v1`);
   if (!isBlank(changes)) {
-    Logger2.error(`
+    Logger.error(`
 There are tracked changes that have not been committed in git.
 Discard, stash, or commit them and then retry this command.
 `);
     throw new Error("Uncommitted changes present");
   }
-  Logger2.info("\u2705 No uncommitted changes detected");
+  Logger.info("\u2705 No uncommitted changes detected");
 };
 
 // modules/gather-cli/src/gitFlow/graphiteMetadata.ts
@@ -50454,17 +50506,17 @@ var import_node_sqlite = require("node:sqlite");
 var import_fs = require("fs");
 
 // modules/gather-common-including-video/src/errors.ts
-var import_helpers4 = __toESM(require_helpers());
+var import_helpers2 = __toESM(require_helpers());
 
 // modules/gather-cli/src/gitFlow/graphiteMetadata.ts
 var MAX_STACK_DEPTH = 1e3;
-var ForkError = (0, import_helpers4.createErrorClass)("ForkError", {
+var ForkError = (0, import_helpers2.createErrorClass)("ForkError", {
   defaultMessage: (m) => `fork upstack at ${m.branch}: ${m.children.length} children`
 });
-var UntrackedBranchError = (0, import_helpers4.createErrorClass)("UntrackedBranchError", {
+var UntrackedBranchError = (0, import_helpers2.createErrorClass)("UntrackedBranchError", {
   defaultMessage: (m) => `branch '${m.branch}' is not tracked by Graphite`
 });
-var StackTooLargeError = (0, import_helpers4.createErrorClass)("StackTooLargeError", {
+var StackTooLargeError = (0, import_helpers2.createErrorClass)("StackTooLargeError", {
   defaultMessage: `stack exceeds ${MAX_STACK_DEPTH} branches \u2014 possible cycle in Graphite metadata`
 });
 var parseSqliteRow = (row) => {
@@ -50530,7 +50582,7 @@ var walkDown = async (reader, start, trunk) => {
   for (let i = 0; i < MAX_STACK_DEPTH; i++) {
     const node = await reader.read(current);
     const parent = node?.parent ?? null;
-    if ((0, import_helpers3.isNil)(parent) || parent === trunk) return result;
+    if ((0, import_helpers.isNil)(parent) || parent === trunk) return result;
     result.push(parent);
     current = parent;
   }
@@ -50538,7 +50590,7 @@ var walkDown = async (reader, start, trunk) => {
 };
 var buildFullStack = async (reader, start, trunk) => {
   const startNode = await reader.read(start);
-  if ((0, import_helpers3.isNil)(startNode)) throw new UntrackedBranchError(void 0, { branch: start });
+  if ((0, import_helpers.isNil)(startNode)) throw new UntrackedBranchError(void 0, { branch: start });
   const ups = await walkUp(reader, start);
   const downs = await walkDown(reader, start, trunk);
   return [...ups.slice().reverse(), start, ...downs];
@@ -50586,10 +50638,10 @@ var StackList = class _StackList extends import_core.Command {
       const prInfoPath = path3.join(commonDir, ".graphite_pr_info");
       const prByBranch = indexBy_default((pr) => pr.headRefName, safeReadPrInfos(prInfoPath));
       const entries = stack.map((branch) => this.buildPrEntry(branch, prByBranch[branch]));
-      Logger2.log(JSON.stringify(entries, null, 2));
+      Logger.log(JSON.stringify(entries, null, 2));
     } else {
       for (const branch of stack) {
-        Logger2.log(branch);
+        Logger.log(branch);
       }
     }
   }
@@ -50635,7 +50687,7 @@ var path4 = __toESM(require("path"));
 var import_core2 = __toESM(require_lib());
 
 // modules/gather-common-including-video/src/promises.ts
-var import_helpers5 = __toESM(require_helpers());
+var import_helpers3 = __toESM(require_helpers());
 var sleep2 = async (ms, signal) => new Promise((resolve) => {
   if (signal?.aborted) {
     resolve();
@@ -50664,50 +50716,50 @@ var asyncRetryWith = async (fn, options) => {
 
 // modules/gather-cli/src/gitFlow/stackMerge.ts
 var DO_NOT_MERGE_MARKER = "[do not merge]";
-var BranchNotInStackError = (0, import_helpers4.createErrorClass)("BranchNotInStackError", {
+var BranchNotInStackError = (0, import_helpers2.createErrorClass)("BranchNotInStackError", {
   defaultMessage: (m) => `branch '${m.branch}' is not in the current stack`
 });
-var UnmergeableToError = (0, import_helpers4.createErrorClass)(
+var UnmergeableToError = (0, import_helpers2.createErrorClass)(
   "UnmergeableToError",
   {
     defaultMessage: (m) => `'${m.branch}' ${m.reason}, so the requested --to range can't be merged`
   }
 );
-var UnexpectedMergeBaseError = (0, import_helpers4.createErrorClass)("UnexpectedMergeBaseError", {
+var UnexpectedMergeBaseError = (0, import_helpers2.createErrorClass)("UnexpectedMergeBaseError", {
   defaultMessage: (m) => `#${m.prNumber} targets '${m.baseRefName}', not '${m.trunk}'. Squashing it now would land its commits on a stack branch instead of trunk, so it was left unmerged. Branches earlier in the range may already have landed on ${m.trunk}.`
 });
-var MergeabilityUnknownError = (0, import_helpers4.createErrorClass)(
+var MergeabilityUnknownError = (0, import_helpers2.createErrorClass)(
   "MergeabilityUnknownError",
   {
     defaultMessage: (m) => `GitHub still reports mergeable: ${m.mergeable || "<empty>"} for #${m.prNumber}, so it hasn't finished recomputing mergeability for the current head \u2014 or that PR is already closed or merged, which reads the same. Nothing was merged for this branch. Branches earlier in the range may already have landed.`
   }
 );
-var DoNotMergeError = (0, import_helpers4.createErrorClass)("DoNotMergeError", {
+var DoNotMergeError = (0, import_helpers2.createErrorClass)("DoNotMergeError", {
   defaultMessage: (m) => `#${m.prNumber} is marked ${DO_NOT_MERGE_MARKER} on GitHub, so it was left unmerged. Branches earlier in the range may already have landed.`
 });
 var resolveMergeRange = (fullStackTopToBottom, to, prByBranch) => {
   const bottomToTop = fullStackTopToBottom.slice().reverse();
-  if ((0, import_helpers3.isNil)(to)) return { toMerge: bottomToTop, endBranch: null };
+  if ((0, import_helpers.isNil)(to)) return { toMerge: bottomToTop, endBranch: null };
   const toIndex = bottomToTop.indexOf(to);
   if (toIndex === -1) throw new BranchNotInStackError(void 0, { branch: to });
   const toMerge = bottomToTop.slice(0, toIndex + 1);
   const unmergeable = toMerge.find((branch) => !isMergeablePr(prByBranch[branch]));
-  if ((0, import_helpers3.isNotNil)(unmergeable))
+  if ((0, import_helpers.isNotNil)(unmergeable))
     throw new UnmergeableToError(void 0, {
       branch: unmergeable,
       reason: describeBlockedPr(prByBranch[unmergeable])
     });
   const above = bottomToTop[toIndex + 1];
-  const endBranch = (0, import_helpers3.isNotNil)(above) && hasOpenPr(prByBranch[above]) ? above : null;
+  const endBranch = (0, import_helpers.isNotNil)(above) && hasOpenPr(prByBranch[above]) ? above : null;
   return { toMerge, endBranch };
 };
-var formatMergePlanLine = (branch, pr) => (0, import_helpers3.isNotNil)(pr) ? `#${pr.prNumber} ${pr.title} (${branch})` : branch;
-var isMergeablePr = (pr) => (0, import_helpers3.isNotNil)(pr) && pr.state === "OPEN" && pr.isDraft === false && !isMarkedDoNotMerge(pr);
+var formatMergePlanLine = (branch, pr) => (0, import_helpers.isNotNil)(pr) ? `#${pr.prNumber} ${pr.title} (${branch})` : branch;
+var isMergeablePr = (pr) => (0, import_helpers.isNotNil)(pr) && pr.state === "OPEN" && pr.isDraft === false && !isMarkedDoNotMerge(pr);
 var isMarkedDoNotMerge = (pr) => (
   // People type the marker by hand, so any casing counts.
   pr.title.trimStart().toLowerCase().startsWith(DO_NOT_MERGE_MARKER)
 );
-var describeBlockedPr = (pr) => (0, import_helpers3.isNotNil)(pr) && isMarkedDoNotMerge(pr) ? `is marked ${DO_NOT_MERGE_MARKER}` : "has no open PR (closed, merged, or unsubmitted)";
+var describeBlockedPr = (pr) => (0, import_helpers.isNotNil)(pr) && isMarkedDoNotMerge(pr) ? `is marked ${DO_NOT_MERGE_MARKER}` : "has no open PR (closed, merged, or unsubmitted)";
 var splitMergeableRange = (toMerge, prByBranch) => {
   const [mergeable, blocked] = splitWhen_default((branch) => !isMergeablePr(prByBranch[branch]), toMerge);
   return { mergeable, blocked };
@@ -50719,29 +50771,25 @@ var planMergeRange = (range, prByBranch) => {
 };
 var resolveEndBranch = (blocked, endBranch, prByBranch) => {
   const [firstBlocked] = blocked;
-  if ((0, import_helpers3.isNil)(firstBlocked)) return endBranch;
+  if ((0, import_helpers.isNil)(firstBlocked)) return endBranch;
   return hasOpenPr(prByBranch[firstBlocked]) ? firstBlocked : null;
 };
 var hasOpenPr = (pr) => pr?.state === "OPEN";
 var runGate = async () => {
-  const guard = await runSyncGuard();
-  if (guard.blocked) return { clean: false, stage: "sync-guard", output: guard.output };
-  const refresh = await refreshPrCache();
-  if (!refresh.refreshed) return { clean: false, stage: "sync", output: refresh.output };
   const restackFailure = await runOrCaptureFailure(() => $`gt restack --no-interactive`);
-  if ((0, import_helpers3.isNil)(restackFailure)) return { clean: true };
+  if ((0, import_helpers.isNil)(restackFailure)) return { clean: true };
   await runOrCaptureFailure(() => $`gt abort -f`);
-  return { clean: false, stage: "restack", output: restackFailure.output };
+  return { clean: false, output: restackFailure.output };
 };
 var runSyncGuard = async () => {
   const failure = await runOrCaptureFailure(() => $`gt-sync-check`);
-  if ((0, import_helpers3.isNil)(failure) || failure.exitCode !== SYNC_GUARD_REFUSED) return { blocked: false };
+  if ((0, import_helpers.isNil)(failure) || failure.exitCode !== SYNC_GUARD_REFUSED) return { blocked: false };
   return { blocked: true, output: failure.output };
 };
 var SYNC_GUARD_REFUSED = 1;
 var refreshPrCache = async () => {
   const failure = await runOrCaptureFailure(() => $`gt sync -d --no-restack --no-interactive`);
-  return (0, import_helpers3.isNil)(failure) ? { refreshed: true } : { refreshed: false, output: failure.output };
+  return (0, import_helpers.isNil)(failure) ? { refreshed: true } : { refreshed: false, output: failure.output };
 };
 var runOrCaptureFailure = async (cmd) => {
   try {
@@ -50754,15 +50802,15 @@ var runOrCaptureFailure = async (cmd) => {
 var extractOutput = (thrown) => {
   if (hasStdStreams(thrown)) return `${thrown.stdout}
 ${thrown.stderr}`.trim();
-  return (0, import_helpers4.guaranteedError)(thrown).message;
+  return (0, import_helpers2.guaranteedError)(thrown).message;
 };
 var NO_EXIT_CODE = -1;
 var extractExitCode = (thrown) => hasExitCode(thrown) ? thrown.exitCode : NO_EXIT_CODE;
-var hasStdStreams = (value) => typeof value === "object" && (0, import_helpers3.isNotNil)(value) && "stdout" in value && "stderr" in value;
-var hasExitCode = (value) => typeof value === "object" && (0, import_helpers3.isNotNil)(value) && "exitCode" in value;
+var hasStdStreams = (value) => typeof value === "object" && (0, import_helpers.isNotNil)(value) && "stdout" in value && "stderr" in value;
+var hasExitCode = (value) => typeof value === "object" && (0, import_helpers.isNotNil)(value) && "exitCode" in value;
 var MERGE_READINESS_DELAYS_MS = [500, 1e3, 1500, 2e3, 2500, 2500, 2500, 2500];
 var mergeStack = async (opts) => {
-  const first = (0, import_helpers3.just)(opts.toMerge[0], "merge range must be non-empty");
+  const first = (0, import_helpers.just)(opts.toMerge[0], "merge range must be non-empty");
   await $`gt checkout ${first.branch}`;
   for (const [index, target] of opts.toMerge.entries()) {
     await mergePr(
@@ -50771,7 +50819,7 @@ var mergeStack = async (opts) => {
       opts.mergeReadinessDelaysMs ?? MERGE_READINESS_DELAYS_MS
     );
     const next = opts.toMerge[index + 1];
-    if ((0, import_helpers3.isNil)(next)) {
+    if ((0, import_helpers.isNil)(next)) {
       break;
     }
     await $`gt checkout ${next.branch}`;
@@ -50804,7 +50852,7 @@ var readMergeReadiness = async (prNumber) => {
   return { baseRefName, mergeable, title };
 };
 var finalizeTopOfRange = async (opts) => {
-  if ((0, import_helpers3.isNotNil)(opts.endBranch)) {
+  if ((0, import_helpers.isNotNil)(opts.endBranch)) {
     await $`gt checkout ${opts.endBranch}`;
     await $`gt sync -d --no-restack --no-interactive`;
     await $`gt restack --no-interactive`;
@@ -50829,7 +50877,7 @@ var runWorktreeCleanupDance = async (trunk) => {
 
 // modules/gather-cli/src/commands/stack/merge.ts
 var StackMerge = class _StackMerge extends import_core2.Command {
-  static summary = "Land the current Graphite stack onto trunk, bottom to top, after proving the whole stack restacks cleanly onto the latest origin/main";
+  static summary = "Land the current Graphite stack onto trunk, bottom to top, after proving the whole stack restacks cleanly onto the latest trunk";
   static description = [
     "Each PR lands with `gh pr merge --squash --admin`, which can bypass branch protection when you have the rights. It checks that each PR is mergeable and based on trunk. It doesn't check CI or approvals.",
     "",
@@ -50864,11 +50912,11 @@ var StackMerge = class _StackMerge extends import_core2.Command {
     const { mergeable: effectiveRange, blocked } = planMergeRange(range, stack.prByBranch);
     this.printPlan(effectiveRange.toMerge, blocked, trunk, stack.prByBranch);
     if (flags.plan) {
-      Logger2.log("\nPreview only \u2014 nothing merged. Re-run without --plan to execute.");
+      Logger.log("\nPreview only \u2014 nothing merged. Re-run without --plan to execute.");
       return;
     }
     if (isNilOrEmpty(effectiveRange.toMerge)) {
-      const bottom = (0, import_helpers3.just)(range.toMerge[0], "merge range must be non-empty");
+      const bottom = (0, import_helpers.just)(range.toMerge[0], "merge range must be non-empty");
       const reason = describeBlockedPr(stack.prByBranch[bottom]);
       this.error(`Nothing to merge: bottom branch '${bottom}' ${reason}.`, { exit: 6 });
     }
@@ -50896,11 +50944,24 @@ Land these ${effectiveRange.toMerge.length} branch(es) into '${trunk}'? (y/N): `
       this.error(`Run from a branch in the stack, not '${sources.trunk}'.`, { exit: 2 });
     }
     await verifyNoUncommittedChangesOrThrow();
+    await this.syncGuardOrError();
     const refresh = await refreshPrCache();
     if (!refresh.refreshed) {
       this.errorSyncFailed(sources.trunk, refresh.output);
     }
     return await this.readSyncedStack(sources, startBranch);
+  }
+  async syncGuardOrError() {
+    const guard = await runSyncGuard();
+    if (!guard.blocked) return;
+    this.error(
+      [
+        "Another worktree has work that this merge's syncs would discard. Nothing was changed.",
+        "",
+        guard.output
+      ].join("\n"),
+      { exit: 4 }
+    );
   }
   // Re-reads the current branch, because the sync deletes the branch we started on once its PR
   // lands.
@@ -50960,20 +51021,7 @@ ${childList}`,
   async gateOrError(trunk) {
     const gate = await runGate();
     if (gate.clean) return;
-    Logger2.log("");
-    if (gate.stage === "sync-guard") {
-      this.error(
-        [
-          "Another worktree has work that this merge's syncs would discard. Nothing was changed.",
-          "",
-          gate.output
-        ].join("\n"),
-        { exit: 4 }
-      );
-    }
-    if (gate.stage === "sync") {
-      this.errorSyncFailed(trunk, gate.output);
-    }
+    Logger.log("");
     this.error(
       [
         `Stack did not restack cleanly onto the latest '${trunk}'. We aborted the merge and returned everything to the starting state.`,
@@ -50996,8 +51044,8 @@ ${childList}`,
     );
   }
   async resolveSubmitRest(endBranch, blocked, flag) {
-    if ((0, import_helpers3.isNil)(endBranch)) return false;
-    if ((0, import_helpers3.isNotNil)(flag)) return flag;
+    if ((0, import_helpers.isNil)(endBranch)) return false;
+    if ((0, import_helpers.isNotNil)(flag)) return flag;
     if (isNotEmpty(blocked)) return true;
     return await askYesNoQuestionWithDefault(
       `Submit the rest of the stack, from '${endBranch}' up, after merging?`,
@@ -51025,7 +51073,7 @@ ${childList}`,
           { exit: 5 }
         );
       }
-      this.error(`Merge stopped: ${(0, import_helpers4.guaranteedError)(e).message}`, { exit: 5 });
+      this.error(`Merge stopped: ${(0, import_helpers2.guaranteedError)(e).message}`, { exit: 5 });
     }
   }
   get commandLine() {
@@ -51037,35 +51085,35 @@ ${childList}`,
   toMergeTargets(toMerge, prByBranch) {
     return toMerge.map((branch) => ({
       branch,
-      prNumber: (0, import_helpers3.just)(
+      prNumber: (0, import_helpers.just)(
         prByBranch[branch]?.prNumber,
         `no PR number for '${branch}', which the merge plan listed as mergeable`
       )
     }));
   }
   printPlan(mergeable, blocked, trunk, prByBranch) {
-    Logger2.log(`Merge plan \u2014 landing onto '${trunk}', bottom to top:`);
+    Logger.log(`Merge plan \u2014 landing onto '${trunk}', bottom to top:`);
     mergeable.forEach(
-      (branch, index) => Logger2.log(`  ${index + 1}. ${formatMergePlanLine(branch, prByBranch[branch])}`)
+      (branch, index) => Logger.log(`  ${index + 1}. ${formatMergePlanLine(branch, prByBranch[branch])}`)
     );
     const [firstBlocked] = blocked;
-    if ((0, import_helpers3.isNotNil)(firstBlocked)) {
+    if ((0, import_helpers.isNotNil)(firstBlocked)) {
       const reason = describeBlockedPr(prByBranch[firstBlocked]);
-      Logger2.log(`
+      Logger.log(`
 Not merging '${firstBlocked}', which ${reason}, or anything above it:`);
       blocked.forEach(
-        (branch) => Logger2.log(`  - ${formatMergePlanLine(branch, prByBranch[branch])}`)
+        (branch) => Logger.log(`  - ${formatMergePlanLine(branch, prByBranch[branch])}`)
       );
     }
   }
   reportFinalState(worktreeReadyForCleanup, range, fullStack) {
     const remaining = fullStack.filter((branch) => !range.toMerge.includes(branch));
     if (isNotEmpty(remaining)) {
-      Logger2.log("\nRemaining stack (not merged):");
-      remaining.forEach((branch) => Logger2.log(`  ${branch}`));
+      Logger.log("\nRemaining stack (not merged):");
+      remaining.forEach((branch) => Logger.log(`  ${branch}`));
     }
     if (worktreeReadyForCleanup) {
-      Logger2.log("\nThis worktree is ready to be cleaned up.");
+      Logger.log("\nThis worktree is ready to be cleaned up.");
     }
   }
 };

@@ -69,7 +69,7 @@ Ubiquitous language: same names in UI, code, DB, and business conversation. V1 c
 
 ## Model mechanics (GS)
 
-Defining a new GS model = schema (`s` builder) + class extending `BaseModel` + registration in game logic + model loader. Follow an existing model (e.g. `Meeting` in `gather-game-logic/src/models/`) for the mechanics. The one non-obvious detail: the Prisma schema and `DbQueries.generated.ts` are generated from the model schemas by `gather2 db:generate-gs-persistence`, which `gather2 db:migrate` runs as well. The builder's surface is in [docs/schemaWrapper.md](../../../docs/schemaWrapper.md).
+Defining a new GS model = schema (`s` builder) + class extending `BaseModel` + registration in game logic + model loader. Follow an existing model (e.g. `Meeting`) for the mechanics. The one non-obvious detail: the Prisma schema and the generated DB queries come from the model schemas, so regenerate them after changing a schema.
 
 Key patterns:
 
@@ -80,7 +80,7 @@ Key patterns:
 - Visibility: implement `isVisible_PERF_SENSITIVE(userInfo)` on every model — mandatory, even `return true`. Keep O(1), no allocations.
 - Persistence automatic; per-field flush default immediate, debounce hot fields.
 - Server/client-specific logic: subclass the model on that side (`ServerSpace extends Space`). No `MethodAction` on subclasses.
-- Client subclasses: register with `.model()` in `clientGameLogic.ts` and add the pair to `ModelTypeOverrides` in the same file. A shared getter annotated `ResolvedModel<"Floor">` then reads as `ClientFloor` on the client with no cast. Annotate every shared member that returns a model, because game-logic's `.d.ts` emit writes an inferred type out as the base model.
+- Client subclasses: register with `.model()` in the client's game logic and add the pair to `ModelTypeOverrides` next to it. A shared getter annotated `ResolvedModel<"Floor">` then reads as `ClientFloor` on the client with no cast. Annotate every shared member that returns a model, because game-logic's `.d.ts` emit writes an inferred type out as the base model.
 
 ## Repo mechanics
 
@@ -92,15 +92,15 @@ Key patterns:
 - Create through the repo (`Repos.Map.create(...)` or model action delegating to it), not "new + save". Only a model's own repo may call `loadModel` for it.
 - State placement: prefer model/value object over repo global state; prefer computed over stored derived value. In-domain events: model _tells_ repo directly (traceable) over autorun. Cross-domain reactions: service with `autorun` watching multiple repos — never repos reacting to each other's internals.
 - `AsyncState(() => fetch())` wraps promise + loading/error state; presenters consume via deps to gate rendering.
-- HS-owned data: frontend repo makes ts-rest calls (`tsr.payments.update(...)`); pessimistic update default. Mixing HS data into GS models: `loadNormalizedHSDataToGSModels(...)`, don't store locally in the repo (reference: `MeetingFrontendRepo.ts`).
+- HS-owned data: frontend repo calls the typed HTTP client (`httpAPI.payments.update(...)`); pessimistic update default. Mixing HS data into GS models: `loadNormalizedHSDataToGSModels(...)`, don't store locally in the repo.
 
 ## Presenter mechanics
 
 - Extend `BasePresenter<Props>()(deps)` + `@ga.observableClass`. `deps` = fn returning async dependencies (AsyncState); `usePresenter` suspends until loaded, so presenter code treats deps as loaded.
-- Props = component-local state only (form values, route params). **Props NOT observable** — no props in `@ga.computed` or `afterMount` reactions; use `afterMountOrPropChange` or uncached getters.
+- Props = component-local state only (form values, route params). **Props NOT observable** — a computed or reaction that reads a prop won't re-run when it changes. A new prop value still reaches the presenter, and `afterMountOrPropChange` runs again, so copy the prop into an observable field there. Never give the component a `key` to force a fresh presenter.
 - Lifecycles: `afterObservable` (initial local state, pre-first-render; no global changes), `afterMount` (global state changes, listeners, asyncDeps), `afterMountOrPropChange` (reactions involving props). Constructor: keep empty-ish — fields not yet observable, no asyncDeps, global changes throw React errors.
 - Skip the presenter when logic is trivial. Make one when: >3 React hook calls, complex filtering, async deps, >30 lines of logic, or you want TDD.
-- Components: layout + styling only; may talk to presenters, models, or repos directly. Filtering/formatting logic belongs in presenter, tested.
+- Components: layout + styling only; may talk to presenters, models, or repos directly. Filtering/formatting logic belongs in presenter, tested. Read platform checks like `Platform.OS === "ios"` inline in the component. A presenter field that only forwards one has nothing to test.
 - Pass presenter to children via `Pick<ParentPresenter, "action" | "data">` props — but NOT into generic/dumb components (those take primitives/models/value objects).
 - Folder: components co-locate `X.tsx`, `X.presenter.ts`, `X.css.ts` in folder `X/` under `/components` (`common/` shared, `views/` per page/section).
 - Testing: `TestSetupHarness` + factories, `new SomePresenter({})`, assert getters/actions. Don't test pass-through getters.
