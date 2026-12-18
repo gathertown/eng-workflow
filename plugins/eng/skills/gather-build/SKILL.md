@@ -74,7 +74,7 @@ The builder keeps it at the path from the plan's links block, with these heading
 The builder's final message is either "done" or a question. Read the progress doc before you answer.
 
 - **Code-level change** (a type the plan got wrong, a missed call site, a fixture the test needs): decide it yourself. Record the call in the doc and resume the builder with `SendMessage`.
-- **Design-level change** (one that contradicts a `## Decisions` row, adds or drops a PR, or changes an API the plan defined): ask the user. Do everything else first.
+- **Design-level change** (one that contradicts a `## Decisions` row, adds or drops a PR, or changes an API the plan defined): ask the user. Do everything else first. Once the user approves one, update the design as the `gather-plan` skill's "Keep the design current" section says.
 - **Ambiguous restack conflict or deep debugging**: hand it to an `opus` subagent with the conflict and both sides of the plan.
 - **A disputed check on a comment**: run the comment through the repo's prose skill before you approve the dispute. A comment that fails the prose skill goes to the user as a plan fix, even when the check's rule doesn't apply.
 

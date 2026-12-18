@@ -94,8 +94,7 @@ This document attempts to capture the "unspoken patterns" of testing at Gather. 
   - [Never `toHaveLength` + index into elements](#never-tohavelength--index-into-elements)
   - [Be explicit about empty things](#be-explicit-about-empty-things)
   - [Avoid snapshot testing except in restricted cases](#avoid-snapshot-testing-except-in-restricted-cases)
-  - [Avoid testing log statements](#avoid-testing-log-statements)
-  - [Avoid testing metrics](#avoid-testing-metrics)
+  - [Don't assert on telemetry](#dont-assert-on-telemetry)
   - [Avoid testing basic setters and getters](#avoid-testing-basic-setters-and-getters)
   - [Use `toEqual` for up to 2 prop assertions, `toMatchObject` otherwise](#use-toequal-for-up-to-2-prop-assertions-tomatchobject-otherwise)
   - [Use `.toIncludeSameMembers` for order-agnostic array comparisons](#use-toincludesamemembers-for-order-agnostic-array-comparisons)
@@ -396,24 +395,57 @@ it("transitions on input", async () => {
   expect(widget.state).toEqual("active")
 })
 
-// ✅ majority path lives in beforeEach — most tests need zero arrangement
-beforeEach(async () => {
-  item = await factories.item.create({}, { transient: { connection } })
-  widget = new Widget(props)
-  await widget.init()
+// ✅ majority path lives in arrange's beforeEach — most tests need zero arrangement
+const g = arrange({
+  item: () => factories.item.create({}, { transient: { connection } }),
+  widget: async () => {
+    const widget = new Widget(props)
+    await widget.init()
+    return widget
+  },
 })
 
 it("starts in idle state", () => {
-  expect(widget.state).toEqual("idle")
+  expect(g.widget.state).toEqual("idle")
 })
 
 it("transitions on input", () => {
-  widget.handleInput("go")
-  expect(widget.state).toEqual("active")
+  g.widget.handleInput("go")
+  expect(g.widget.state).toEqual("active")
 })
 ```
 
 A tell: if you have a helper that every test calls at the top, it belongs in `beforeEach`. Helpers are for optional setup, not universal setup.
+
+When tests read the values `beforeEach` builds, build them with `arrange()` instead of a `let` the hook reassigns. Independent values go in the object, and a value that needs earlier ones chains with `.let`. Tests read those values from `g`.
+
+```ts
+// ❌ a let per value, reassigned in beforeEach
+let room: Room
+let desk: Desk
+
+beforeEach(async () => {
+  room = await factories.room.create()
+  desk = await factories.desk.create({}, { transient: { room } })
+})
+
+it("puts the desk in the room", () => {
+  expect(desk.roomId).toEqual(room.id)
+})
+
+// ✅ arrange builds them in beforeEach, and the types come from the factories
+const g = arrange({ room: () => factories.room.create() }).let("desk", ({ room }) =>
+  factories.desk.create({}, { transient: { room } }),
+)
+
+it("puts the desk in the room", () => {
+  expect(g.desk.roomId).toEqual(g.room.id)
+})
+```
+
+`arrange()` builds its values in `beforeEach`, so read `g` inside tests and hooks. A read at `describe` scope or in an `it.each` table throws, and a hook that reads `g` has to be declared after the `arrange()` call. A value only one test needs stays local to that test.
+
+When a nested `describe` adds values to an outer bag, name the outer one `_g` and build on it with `const g = _g.let(...)`. A nested `describe` that only reads the outer values keeps reading `g`.
 
 ### Be less DRY for primitive values repeated once
 
@@ -1204,21 +1236,39 @@ await testClient.state.Desk.createDesk({
 })
 ```
 
-**gather-http-server** — let the handler build its repos through `withHSRepos` for real, and set up the data it reads with `factories.*.create(...)` (persisted to the test DB). When a test needs repos directly, call `withHSRepos(options, fn)` (from `gather-http-and-game-server-common/dist/src/withHSRepos`) rather than stubbing it. The models it loads are destroyed once `fn` settles, so return what the test asserts on as plain values or serialized models: reading a relation after that can come back empty instead of failing.
+**gather-http-server** — let the handler build its repos for real, and set up the data it reads with `factories.*.create(...)` (persisted to the test DB). When a test needs repos directly, call `hsRepos()` in the test body (from `gather-http-and-game-server-common/dist/src/HSReposScope`). A jest hook opens one `HSReposScope` for each test, so don't wrap the call in `runInHSReposScope` or `withHSRepos`, and never stub either.
 
 ```ts
 // ✅
-const member = await factories.member.create()
-const attendeeIds = await withHSRepos(undefined, async (modelRepos) => {
-  const { meeting: loadedMeeting } = await loadMeetingAsAttendee({
-    modelRepos,
-    workspaceId: member.workspaceId,
-    meetingId: meeting.id,
-    memberId: member.id,
-  })
-  return [...loadedMeeting.attendeeIds]
-})
+const member = await factoriesV2.member.create()
+await hsRepos().DeskBooking.record({ memberId: member.id, deskId: testId("d1") })
+await hsRepos().commitAndClear_TEST_ONLY()
+
+const booking = await hsRepos().DeskBooking.loadForMember(member.id)
+
+expect(booking?.deskId).toEqual(testId("d1"))
 ```
+
+The scope lasts the whole test, hooks included, so everything the test loads stays in memory. `await hsRepos().commitAndClear_TEST_ONLY()` commits the scope and starts an empty one, the way a new request would. Call it:
+
+- **Before the load a test is about**, when setup created that row through a repo. Without it the load can find the model in memory and pass without querying. Every repo load method needs one test that reaches it this way, or through a factory. A test that sets up through a repo and then writes or checks a permission needs nothing.
+- **After changing the DB behind the scope's back**: a raw Prisma write, a delete, a row moved to another parent, or a second handler call. The scope can't see a row a later query leaves out, and a row that arrives through an include isn't refreshed.
+- **To run `afterCommit` callbacks.** A flush doesn't run them.
+
+The hook fails a test that ends with work a handler's commit would have finished:
+
+- A bare model write (`runInAction`, or `createModel` outside a transaction) stays queued. Call `await hsContext().persistence.flush()` before asserting on the DB, reloading the row, or handing it to another process. The hook only sees what is still queued at the end, so it can't tell that an earlier assert read an old row.
+- A load throws `StaleLoad` when it returns a model the test created that no longer matches its row.
+
+Things the scope doesn't do:
+
+- It doesn't cover a root-level `afterEach` in the test file, which runs after the scope closes. The test and its `describe` hooks are covered.
+- It doesn't open when `HSReposScope` is first imported inside a test or after `jest.resetModules()`. Import it at the top of the file.
+- It doesn't open for `test.concurrent`.
+- It doesn't follow async context, because it's one variable. Await everything that touches repos before the test returns, or that work wakes up in the next test's scope.
+- It doesn't refresh a held builder after a clear. Call `hsRepos()` each time, because a `const repos = hsRepos()` held across a clear points at the destroyed builder.
+
+`runInHSReposScope` is for testing the scope itself, or for running code as one whole request when the test is about that.
 
 ## Mocking
 
@@ -2038,47 +2088,35 @@ permissible to use inline snapshots only:
 2. large generated output, e.g. tests for a codemod
 3. css code (doubtful we'll need this any time soon)
 
-### Avoid testing log statements
+### Don't assert on telemetry
 
 ```ts
 // ❌
-expect(Logger.info).toHaveBeenCalledWith("some log")
+await expect(promise).rejects.toThrow(DeskPhotoError.DeleteFailed)
+expect(telemetry.recordEvent).toHaveBeenCalledWith(
+  "desk.photo_delete_failed",
+  expect.objectContaining({ roomId }),
+)
 // ✅
-// (nothing)
+await expect(promise).rejects.toThrow(DeskPhotoError.DeleteFailed)
 
 // ❌
-expect(Logger.error).toHaveBeenCalledWith("some error log")
+jest.spyOn(Logger, "error").mockImplementation(() => {})
+await syncCalendar(account)
+expect(Logger.error).toHaveBeenCalledWith("Calendar sync failed", expect.anything())
 // ✅
-expect(() => doSomething()).toThrow("some error")
+silenceLoggerErrors("Calendar sync failed")
+await syncCalendar(account)
 ```
 
-Tests should test behavior, not implementation. Testing log invocations should generally be avoided because they tend to be testing implementation details and not functionality. Log tests can decrease maintainability as log statements are likely to change over time, so they should be used judiciously.
+Logs, metrics, events and spans are observability code. We [mock them at the boundary](#when-to-mock) or spy on them, so an assertion on the call restates the production line that makes it. Their names and attributes change often, and the assertion breaks when the behavior didn't. Assert on the behavior that triggered the emission. When the emission is the only output, leave it untested unless an exception below applies.
+
+Declare an expected error or warning with `silenceLoggerErrors` or `silenceLoggerWarnings`. They fail the test unless exactly the declared messages are logged, so an assertion on `Logger.error` adds nothing. Don't assert that nothing was logged either, because jest-fail-on-console already fails a test that logs an error or a warning nobody declared.
 
 **Exceptions:**
 
-1. Cases where the only observable behavior is a `Logger.warn` or `Logger.error` statement (instead of a thrown error, etc.)
-2. The log statement is essential to the functionality of the test subject, e.g. you're testing a CLI command and need to ensure a certain log is printed for the user to read
-3. The logging is complicated or has business logic in it, and you want to validate the different edge cases
-
-Exceptions should have a justification in the comments.
-
-### Avoid testing metrics
-
-```ts
-// ❌
-expect(mockEmitWorkspaceMetric).toHaveBeenCalledWith(expect.objectContaining({ amount: 5 }))
-// ✅
-// (nothing)
-```
-
-Metrics are observability code, so we [mock them at the boundary](#when-to-mock). That leaves nothing to assert except the mock call, which just restates the production line that called it. Metric names and tags change often, so the assertion breaks when the behavior didn't. Assert on the behavior that triggered the emission instead.
-
-**Exceptions:**
-
-1. The metric drives product behavior, e.g. usage-based billing reads the `UsageMetric` rows that `UsageMetricEmitter` writes
-2. The emission has real logic in it (accumulation, intervals, thresholds) and you want to cover the edge cases
-
-Exceptions should have a justification in the comments.
+1. Product code reads what is emitted. Billing can read usage metrics, an admin can read audit records, and a CLI user reads console output.
+2. The emission has logic nothing else shows, like a timer, a dedupe or a running count.
 
 ### Avoid testing basic setters and getters
 

@@ -14,7 +14,7 @@
 #
 # The lock serializes writes. It does not scope them, and a forced or confirmed
 # `gt sync` rewrites branches nobody asked it about, so `sync` is checked before it runs.
-# `bin/lib/gt-sync-guard.sh` explains what it refuses.
+# `bin/lib/gt-sync-guard.sh` explains what it refuses. `merge` is refused outright.
 #
 # Environment:
 #   GT_NO_LOCK=1        Skip locking entirely (emergency escape hatch)
@@ -262,6 +262,12 @@ describe_holder() {
 # --- Main --------------------------------------------------------------------
 
 parse_argv "$@"
+
+# Graphite's merge job lands one PR per CI run and can't be cancelled from the CLI. No env var
+# bypasses this, since an agent would just set it.
+if [[ "$HELP_REQUESTED" == false && "$(resolve_alias "$SUBCOMMAND")" == "merge" ]]; then
+  die "gt merge is disabled here. Land a stack with \`gt-stack merge\`, after \`gt-stack merge --plan\`."
+fi
 
 # GT_NO_LOCK skips serialization, not the reset check, so a sync still goes through the guard below
 # before this bypasses the lock. GT_SYNC_RESET_OK is the guard's own escape hatch.

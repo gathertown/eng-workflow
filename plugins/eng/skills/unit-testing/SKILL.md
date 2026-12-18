@@ -28,7 +28,7 @@ Sections mirror `testingStyleGuide.md` headings exactly.
 - **Mirror test files to implementation files** — `parser.ts` → `__tests__/parser.test.ts`. Use a `describe` for scenarios, never name the file after the scenario.
 - **Pair implementation with tests in PRs** — Don't split tests into a follow-up.
 - **Follow the `Arrange - Act - Assert` pattern** — Separate with blank lines. Optional `// arrange` / `// act` / `// assert` comments.
-- **Front-load common setup into `beforeEach`** — If most tests share the same arrangement, do it in `beforeEach`. A helper called by every test belongs in `beforeEach` too.
+- **Front-load common setup into `beforeEach`** — If most tests share the same arrangement, do it in `beforeEach`. A helper called by every test belongs in `beforeEach` too. Build values tests read with `arrange()` and `.let`, not a reassigned `let`.
 - **Be less DRY for primitive values repeated once** — Inline `1, "foo", false`. DRY complex objects via factories.
 - **Write declarative test helpers** — `mockTime("2021-12-01", "10:00")` over `jest.spyOn(Date, "now")...`.
 - **Avoid `if`s in your tests** — No branching or type-narrowing `if`s. Split into separate tests, or use `just()` for type narrowing.
@@ -66,7 +66,7 @@ Sections mirror `testingStyleGuide.md` headings exactly.
 
 - **Use the database socially** — Don't mock DB modules. Use factories that persist.
 - **Encapsulate setup** — `createWorkspaceWithAdminUser()` over manually chaining `factories.workspace.create` + `factories.user.create` + `setAdminPrivileges`.
-- **Interact with repos socially** — Never fake the `Repos` object or `jest.mock` a specific repo; stand up real repos via the module's harness. Browser/mobile: `await TestSetupHarness.createAndEnterSpaceAsNewUser()`. game-logic: `new GameLogicTestDriver(sharedGameLogic)` + `driver.factories` / `driver.state`. http-server: real `withHSRepos(...)` + `factories.*.create()`, never stub `withHSRepos`.
+- **Interact with repos socially** — Never fake the `Repos` object or `jest.mock` a specific repo; stand up real repos via the module's harness. Browser/mobile: `await TestSetupHarness.createAndEnterSpaceAsNewUser()`. game-logic: `new GameLogicTestDriver(sharedGameLogic)` + `driver.factories` / `driver.state`. http-server: `hsRepos()` in the test body (a jest hook opens a scope per test) + `factories.*.create()`, never stub `hsRepos` or `withHSRepos`; `await hsRepos().commitAndClear_TEST_ONLY()` where a new request starts, e.g. before the load a test is about when setup made that row through a repo.
 
 ### Mocking
 
@@ -113,8 +113,7 @@ Sections mirror `testingStyleGuide.md` headings exactly.
 - **Never `toHaveLength` + index into elements** — Assert the full array directly: `expect(results).toEqual([{...}])`.
 - **Be explicit about empty things** — `expect(arr).toEqual([])`, not `toHaveLength(0)`.
 - **Avoid snapshot testing except in restricted cases** — Allowed: `toThrowInlineSnapshot` for error messages; large generated output (e.g. codemod tests). Never file-based snapshots.
-- **Avoid testing log statements** — Test behavior. Exceptions: log is the only observable output, log content has business logic, or the SUT is a CLI command where the log is the user-facing output.
-- **Avoid testing metrics** — Metrics are mocked at the boundary, so asserting on the mock just restates the production line that called it. Exceptions: the metric drives product behavior, or the emission has real logic worth covering.
+- **Don't assert on telemetry** — Logs, metrics, events and spans are mocked, so asserting on the call restates the production line. Declare an expected error or warning with `silenceLoggerErrors` / `silenceLoggerWarnings` instead. Exceptions: product code reads the output (billing, audit records, CLI output), or the emission has logic nothing else shows.
 - **Avoid testing basic setters and getters** — If `createSetterFor` is already tested, don't re-test it socially.
 - **Use `toEqual` for up to 2 prop assertions, `toMatchObject` otherwise** — 2 props → individual `toEqual`s. 3+ props → `obj.toMatchObject({...})`.
 - **Use `.toIncludeSameMembers` for order-agnostic array comparisons** — More expressive than `expect.arrayContaining`.

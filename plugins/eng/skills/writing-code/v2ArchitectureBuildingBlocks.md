@@ -55,7 +55,7 @@ Ubiquitous language: same names in UI, code, DB, and business conversation. V1 c
 - Stateful, testable class per component: UI-specific business logic connecting models to views. 1:1 presenter instance : rendered component instance.
 - "Feature layer of the backend-for-the-frontend." 80% of UI dev via presenter tests.
 - React translation: `useState` → observable field, `useEffect` → `autorun`/`reaction`, `useMemo` → computed getter, `useCallback` → action method.
-- When your repo has a `presenter-pattern` skill, read it before writing/modifying any `*.presenter.ts`.
+- When your repo has a [`presenter-pattern`](../presenter-pattern/SKILL.md) skill, read it before writing/modifying any `*.presenter.ts`.
 
 ### View Helpers
 
@@ -97,8 +97,10 @@ Key patterns:
 ## Presenter mechanics
 
 - Extend `BasePresenter<Props>()(deps)` + `@ga.observableClass`. `deps` = fn returning async dependencies (AsyncState); `usePresenter` suspends until loaded, so presenter code treats deps as loaded.
-- Props = component-local state only (form values, route params). **Props NOT observable** — a computed or reaction that reads a prop won't re-run when it changes. A new prop value still reaches the presenter, and `afterMountOrPropChange` runs again, so copy the prop into an observable field there. Never give the component a `key` to force a fresh presenter.
-- Lifecycles: `afterObservable` (initial local state, pre-first-render; no global changes), `afterMount` (global state changes, listeners, asyncDeps), `afterMountOrPropChange` (reactions involving props). Constructor: keep empty-ish — fields not yet observable, no asyncDeps, global changes throw React errors.
+- Props = component-local state only (form values, route params). **Props NOT observable**, by design: `syncProps` assigns them during render. A plain getter that reads `this.props` is current in the same render. A computed that reads one doesn't re-run when it changes, and a `withProps` reaction fires on a prop change only with `fireImmediately`. An `observer` child handed the presenter doesn't re-render on a prop change. Never give the component a `key` to force a fresh presenter.
+- Presenter state from a prop: `this.reaction(() => this.props.x, ..., { fireImmediately: true, withProps: true })` in `afterObservable`. Right on the first paint, one frame late after a prop change. Don't copy props into fields in `afterMountOrPropChange`, which is also late on the first paint.
+- The doc comment on `BasePresenter` in `modules/gather-oss` holds the recipes, the limits we accept, and the designs we rejected. Read it before changing how props flow.
+- Lifecycles: `afterObservable` (initial local state, pre-first-render; no global changes), `afterMount` (global state changes, listeners, asyncDeps), `afterMountOrPropChange` (side effects that depend on props). Constructor: keep empty-ish — fields not yet observable, no asyncDeps, global changes throw React errors.
 - Skip the presenter when logic is trivial. Make one when: >3 React hook calls, complex filtering, async deps, >30 lines of logic, or you want TDD.
 - Components: layout + styling only; may talk to presenters, models, or repos directly. Filtering/formatting logic belongs in presenter, tested. Read platform checks like `Platform.OS === "ios"` inline in the component. A presenter field that only forwards one has nothing to test.
 - Pass presenter to children via `Pick<ParentPresenter, "action" | "data">` props — but NOT into generic/dumb components (those take primitives/models/value objects).

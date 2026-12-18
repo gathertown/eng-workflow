@@ -9,6 +9,20 @@ OWNER=$(gh repo view --json owner -q .owner.login)
 REPO=$(gh repo view --json name -q .name)
 ```
 
+## Contents
+
+- Required Check Detection
+- PR Mergeability
+- Unresolved Review Threads
+- Issue Comments
+- CI Check Results
+- Thread Operations
+- Post Issue Comment (round summary)
+- PR Description Update
+- Re-requesting review (changes-requested only)
+- PR State Check
+- Polling
+
 ## Required Check Detection
 
 Required checks come from **rulesets** (GitHub's current model) or **classic branch protection** (older). The classic endpoints 404 on rulesets-only repos, so query rulesets first.

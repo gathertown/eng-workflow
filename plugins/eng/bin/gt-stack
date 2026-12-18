@@ -132,11 +132,11 @@ var require_util = __commonJS({
         return o;
       }, {});
     }
-    function get(obj, path6) {
-      return path6.split(".").reduce((o, p) => o?.[p], obj);
+    function get(obj, path7) {
+      return path7.split(".").reduce((o, p) => o?.[p], obj);
     }
-    function mergeNestedObjects(objs, path6) {
-      return Object.fromEntries(objs.flatMap((o) => Object.entries(get(o, path6) ?? {})).reverse());
+    function mergeNestedObjects(objs, path7) {
+      return Object.fromEntries(objs.flatMap((o) => Object.entries(get(o, path7) ?? {})).reverse());
     }
   }
 });
@@ -2182,22 +2182,22 @@ var require_fs = __commonJS({
       }
     };
     var cache = new ProdOnlyCache();
-    async function readJson(path6, useCache = true) {
-      if (useCache && cache.has(path6)) {
-        return JSON.parse(cache.get(path6));
+    async function readJson(path7, useCache = true) {
+      if (useCache && cache.has(path7)) {
+        return JSON.parse(cache.get(path7));
       }
-      const contents = await (0, promises_1.readFile)(path6, "utf8");
-      cache.set(path6, contents);
+      const contents = await (0, promises_1.readFile)(path7, "utf8");
+      cache.set(path7, contents);
       return JSON.parse(contents);
     }
-    async function safeReadJson(path6, useCache = true) {
+    async function safeReadJson(path7, useCache = true) {
       try {
-        return await readJson(path6, useCache);
+        return await readJson(path7, useCache);
       } catch {
       }
     }
-    function existsSync(path6) {
-      return (0, node_fs_1.existsSync)(path6);
+    function existsSync(path7) {
+      return (0, node_fs_1.existsSync)(path7);
     }
   }
 });
@@ -2632,8 +2632,8 @@ var require_package2 = __commonJS({
 var require_ejs = __commonJS({
   "node_modules/ejs/lib/ejs.js"(exports2) {
     "use strict";
-    var fs3 = require("fs");
-    var path6 = require("path");
+    var fs4 = require("fs");
+    var path7 = require("path");
     var utils = require_utils();
     var scopeOptionWarned = false;
     var _VERSION_STRING = require_package2().version;
@@ -2660,14 +2660,14 @@ var require_ejs = __commonJS({
     var _BOM = /^\uFEFF/;
     var _JS_IDENTIFIER = /^[a-zA-Z_$][0-9a-zA-Z_$]*$/;
     exports2.cache = utils.cache;
-    exports2.fileLoader = fs3.readFileSync;
+    exports2.fileLoader = fs4.readFileSync;
     exports2.localsName = _DEFAULT_LOCALS_NAME;
     exports2.promiseImpl = new Function("return this;")().Promise;
     exports2.resolveInclude = function(name, filename, isDir) {
-      var dirname = path6.dirname;
-      var extname = path6.extname;
-      var resolve = path6.resolve;
-      var includePath = resolve(isDir ? filename : dirname(filename), name);
+      var dirname2 = path7.dirname;
+      var extname = path7.extname;
+      var resolve = path7.resolve;
+      var includePath = resolve(isDir ? filename : dirname2(filename), name);
       var ext = extname(name);
       if (!ext) {
         includePath += ".ejs";
@@ -2678,35 +2678,35 @@ var require_ejs = __commonJS({
       var filePath;
       if (paths.some(function(v) {
         filePath = exports2.resolveInclude(name, v, true);
-        return fs3.existsSync(filePath);
+        return fs4.existsSync(filePath);
       })) {
         return filePath;
       }
     }
-    function getIncludePath(path7, options) {
+    function getIncludePath(path8, options) {
       var includePath;
       var filePath;
       var views = options.views;
-      var match = /^[A-Za-z]+:\\|^\//.exec(path7);
+      var match = /^[A-Za-z]+:\\|^\//.exec(path8);
       if (match && match.length) {
-        path7 = path7.replace(/^\/*/, "");
+        path8 = path8.replace(/^\/*/, "");
         if (Array.isArray(options.root)) {
-          includePath = resolvePaths(path7, options.root);
+          includePath = resolvePaths(path8, options.root);
         } else {
-          includePath = exports2.resolveInclude(path7, options.root || "/", true);
+          includePath = exports2.resolveInclude(path8, options.root || "/", true);
         }
       } else {
         if (options.filename) {
-          filePath = exports2.resolveInclude(path7, options.filename);
-          if (fs3.existsSync(filePath)) {
+          filePath = exports2.resolveInclude(path8, options.filename);
+          if (fs4.existsSync(filePath)) {
             includePath = filePath;
           }
         }
         if (!includePath && Array.isArray(views)) {
-          includePath = resolvePaths(path7, views);
+          includePath = resolvePaths(path8, views);
         }
         if (!includePath && typeof options.includer !== "function") {
-          throw new Error('Could not find the include file "' + options.escapeFunction(path7) + '"');
+          throw new Error('Could not find the include file "' + options.escapeFunction(path8) + '"');
         }
       }
       return includePath;
@@ -2765,11 +2765,11 @@ var require_ejs = __commonJS({
     function fileLoader(filePath) {
       return exports2.fileLoader(filePath);
     }
-    function includeFile(path7, options) {
+    function includeFile(path8, options) {
       var opts = utils.shallowCopy(utils.createNullProtoObjWherePossible(), options);
-      opts.filename = getIncludePath(path7, opts);
+      opts.filename = getIncludePath(path8, opts);
       if (typeof options.includer === "function") {
-        var includerResult = options.includer(path7, opts.filename);
+        var includerResult = options.includer(path8, opts.filename);
         if (includerResult) {
           if (includerResult.filename) {
             opts.filename = includerResult.filename;
@@ -3004,12 +3004,12 @@ var require_ejs = __commonJS({
           throw e;
         }
         var returnedFn = opts.client ? fn : function anonymous(data) {
-          var include = function(path7, includeData) {
+          var include = function(path8, includeData) {
             var d = utils.shallowCopy(utils.createNullProtoObjWherePossible(), data);
             if (includeData) {
               d = utils.shallowCopy(d, includeData);
             }
-            return includeFile(path7, opts)(d);
+            return includeFile(path8, opts)(d);
           };
           return fn.apply(
             opts.context,
@@ -3018,7 +3018,7 @@ var require_ejs = __commonJS({
         };
         if (opts.filename && typeof Object.defineProperty === "function") {
           var filename = opts.filename;
-          var basename = path6.basename(filename, path6.extname(filename));
+          var basename = path7.basename(filename, path7.extname(filename));
           try {
             Object.defineProperty(returnedFn, "name", {
               value: basename,
@@ -3658,7 +3658,7 @@ var require_has_flag = __commonJS({
 var require_supports_color = __commonJS({
   "node_modules/@oclif/core/node_modules/supports-color/index.js"(exports2, module2) {
     "use strict";
-    var os2 = require("os");
+    var os3 = require("os");
     var tty = require("tty");
     var hasFlag = require_has_flag();
     var { env } = process;
@@ -3715,7 +3715,7 @@ var require_supports_color = __commonJS({
         return min;
       }
       if (process.platform === "win32") {
-        const osRelease = os2.release().split(".");
+        const osRelease = os3.release().split(".");
         if (Number(osRelease[0]) >= 10 && Number(osRelease[2]) >= 10586) {
           return Number(osRelease[2]) >= 14931 ? 3 : 2;
         }
@@ -4078,11 +4078,11 @@ var require_escape_string_regexp = __commonJS({
 var require_clean_stack = __commonJS({
   "node_modules/clean-stack/index.js"(exports2, module2) {
     "use strict";
-    var os2 = require("os");
+    var os3 = require("os");
     var escapeStringRegexp = require_escape_string_regexp();
     var extractPathRegex = /\s+at.*[(\s](.*)\)?/;
     var pathRegex = /^(?:(?:(?:node|(?:(?:node:)?internal\/[\w/]*|.*node_modules\/(?:babel-polyfill|pirates)\/.*)?\w+)(?:\.js)?:\d+:\d+)|native)/;
-    var homeDir = typeof os2.homedir === "undefined" ? "" : os2.homedir();
+    var homeDir = typeof os3.homedir === "undefined" ? "" : os3.homedir();
     module2.exports = (stack, { pretty = false, basePath } = {}) => {
       const basePathRegex = basePath && new RegExp(`(at | \\()${escapeStringRegexp(basePath)}`, "g");
       return stack.replace(/\\/g, "/").split("\n").filter((line) => {
@@ -5124,15 +5124,15 @@ var require_route = __commonJS({
       };
     }
     function wrapConversion(toModel, graph) {
-      const path6 = [graph[toModel].parent, toModel];
+      const path7 = [graph[toModel].parent, toModel];
       let fn = conversions[graph[toModel].parent][toModel];
       let cur = graph[toModel].parent;
       while (graph[cur].parent) {
-        path6.unshift(graph[cur].parent);
+        path7.unshift(graph[cur].parent);
         fn = link(conversions[graph[cur].parent][cur], fn);
         cur = graph[cur].parent;
       }
-      fn.conversion = path6;
+      fn.conversion = path7;
       return fn;
     }
     module2.exports = function(fromModel) {
@@ -6061,17 +6061,17 @@ var require_read_tsconfig = __commonJS({
       } catch {
       }
     }
-    async function upUntil(path6, test) {
+    async function upUntil(path7, test) {
       let result;
       try {
-        result = await test(path6);
+        result = await test(path7);
       } catch {
         result = false;
       }
       if (result)
-        return path6;
-      const parent = (0, node_path_1.dirname)(path6);
-      if (parent === path6)
+        return path7;
+      const parent = (0, node_path_1.dirname)(path7);
+      if (parent === path7)
         return;
       return upUntil(parent, test);
     }
@@ -6090,13 +6090,13 @@ var require_read_tsconfig = __commonJS({
         (0, warn_1.memoizedWarn)("Could not find typescript. Please ensure that typescript is a devDependency. Falling back to compiled source.");
         return;
       }
-      const read = async (path6) => {
-        const localRoot = await upUntil(path6, async (p) => (await (0, promises_1.readdir)(p)).includes("package.json"));
+      const read = async (path7) => {
+        const localRoot = await upUntil(path7, async (p) => (await (0, promises_1.readdir)(p)).includes("package.json"));
         if (!localRoot)
           return;
         try {
-          const contents = await (0, promises_1.readFile)(path6, "utf8");
-          const parsed = typescript?.parseConfigFileTextToJson(path6, contents).config;
+          const contents = await (0, promises_1.readFile)(path7, "utf8");
+          const parsed = typescript?.parseConfigFileTextToJson(path7, contents).config;
           found.push(parsed);
           if (parsed.extends) {
             if (parsed.extends.startsWith(".")) {
@@ -6383,10 +6383,10 @@ var require_ts_path = __commonJS({
 var require_is_node_modules = __commonJS({
   "node_modules/get-package-type/is-node-modules.cjs"(exports2, module2) {
     "use strict";
-    var path6 = require("path");
+    var path7 = require("path");
     function isNodeModules(directory) {
-      let basename = path6.basename(directory);
-      if (path6.sep === "\\") {
+      let basename = path7.basename(directory);
+      if (path7.sep === "\\") {
         basename = basename.toLowerCase();
       }
       return basename === "node_modules";
@@ -6407,7 +6407,7 @@ var require_cache2 = __commonJS({
 var require_async = __commonJS({
   "node_modules/get-package-type/async.cjs"(exports2, module2) {
     "use strict";
-    var path6 = require("path");
+    var path7 = require("path");
     var { promisify } = require("util");
     var readFile = promisify(require("fs").readFile);
     var isNodeModules = require_is_node_modules();
@@ -6418,10 +6418,10 @@ var require_async = __commonJS({
         return "commonjs";
       }
       try {
-        return JSON.parse(await readFile(path6.resolve(directory, "package.json"))).type || "commonjs";
+        return JSON.parse(await readFile(path7.resolve(directory, "package.json"))).type || "commonjs";
       } catch (_) {
       }
-      const parent = path6.dirname(directory);
+      const parent = path7.dirname(directory);
       if (parent === directory) {
         return "commonjs";
       }
@@ -6442,7 +6442,7 @@ var require_async = __commonJS({
       return result;
     }
     function getPackageType(filename) {
-      return getDirectoryType(path6.resolve(path6.dirname(filename)));
+      return getDirectoryType(path7.resolve(path7.dirname(filename)));
     }
     module2.exports = getPackageType;
   }
@@ -6452,7 +6452,7 @@ var require_async = __commonJS({
 var require_sync = __commonJS({
   "node_modules/get-package-type/sync.cjs"(exports2, module2) {
     "use strict";
-    var path6 = require("path");
+    var path7 = require("path");
     var { readFileSync: readFileSync2 } = require("fs");
     var isNodeModules = require_is_node_modules();
     var resultsCache = require_cache2();
@@ -6461,10 +6461,10 @@ var require_sync = __commonJS({
         return "commonjs";
       }
       try {
-        return JSON.parse(readFileSync2(path6.resolve(directory, "package.json"))).type || "commonjs";
+        return JSON.parse(readFileSync2(path7.resolve(directory, "package.json"))).type || "commonjs";
       } catch (_) {
       }
-      const parent = path6.dirname(directory);
+      const parent = path7.dirname(directory);
       if (parent === directory) {
         return "commonjs";
       }
@@ -6479,7 +6479,7 @@ var require_sync = __commonJS({
       return result;
     }
     function getPackageTypeSync(filename) {
-      return getDirectoryType(path6.resolve(path6.dirname(filename)));
+      return getDirectoryType(path7.resolve(path7.dirname(filename)));
     }
     module2.exports = getPackageTypeSync;
   }
@@ -6514,9 +6514,9 @@ var require_module_loader = __commonJS({
     var fs_1 = require_fs();
     var SUPPORTED_EXTENSIONS = [".ts", ".js", ".mjs", ".cjs", ".mts", ".cts", ".tsx", ".jsx"];
     var isPlugin = (config) => config.type !== void 0;
-    function handleError(error, isESM, path6) {
+    function handleError(error, isESM, path7) {
       if (error.code === "MODULE_NOT_FOUND" || error.code === "ERR_MODULE_NOT_FOUND") {
-        throw new module_load_1.ModuleLoadError(`${isESM ? "import()" : "require"} failed to load ${path6}: ${error.message}`);
+        throw new module_load_1.ModuleLoadError(`${isESM ? "import()" : "require"} failed to load ${path7}: ${error.message}`);
       }
       throw error;
     }
@@ -10138,8 +10138,8 @@ var require_help = __commonJS({
       if (config.pjson.oclif?.helpClass) {
         const { identifier, target } = determineLocation(config.pjson.oclif?.helpClass);
         try {
-          const path6 = await (0, ts_path_1.tsPath)(config.root, target) ?? target;
-          const module3 = await (0, module_loader_1.load)(config, path6);
+          const path7 = await (0, ts_path_1.tsPath)(config.root, target) ?? target;
+          const module3 = await (0, module_loader_1.load)(config, path7);
           const helpClass = module3[identifier] ?? (identifier === "default" ? extractClass(module3) : void 0);
           return extractClass(helpClass);
         } catch (error) {
@@ -10504,11 +10504,11 @@ var require_determine_priority = __commonJS({
 var require_is_docker = __commonJS({
   "node_modules/is-docker/index.js"(exports2, module2) {
     "use strict";
-    var fs3 = require("fs");
+    var fs4 = require("fs");
     var isDocker;
     function hasDockerEnv() {
       try {
-        fs3.statSync("/.dockerenv");
+        fs4.statSync("/.dockerenv");
         return true;
       } catch (_) {
         return false;
@@ -10516,7 +10516,7 @@ var require_is_docker = __commonJS({
     }
     function hasDockerCGroup() {
       try {
-        return fs3.readFileSync("/proc/self/cgroup", "utf8").includes("docker");
+        return fs4.readFileSync("/proc/self/cgroup", "utf8").includes("docker");
       } catch (_) {
         return false;
       }
@@ -10534,21 +10534,21 @@ var require_is_docker = __commonJS({
 var require_is_wsl = __commonJS({
   "node_modules/is-wsl/index.js"(exports2, module2) {
     "use strict";
-    var os2 = require("os");
-    var fs3 = require("fs");
+    var os3 = require("os");
+    var fs4 = require("fs");
     var isDocker = require_is_docker();
     var isWsl = () => {
       if (process.platform !== "linux") {
         return false;
       }
-      if (os2.release().toLowerCase().includes("microsoft")) {
+      if (os3.release().toLowerCase().includes("microsoft")) {
         if (isDocker()) {
           return false;
         }
         return true;
       }
       try {
-        return fs3.readFileSync("/proc/version", "utf8").toLowerCase().includes("microsoft") ? !isDocker() : false;
+        return fs4.readFileSync("/proc/version", "utf8").toLowerCase().includes("microsoft") ? !isDocker() : false;
       } catch (_) {
         return false;
       }
@@ -11883,11 +11883,11 @@ var require_commonjs3 = __commonJS({
       return (f) => f.length === len && f !== "." && f !== "..";
     };
     var defaultPlatform = typeof process === "object" && process ? typeof process.env === "object" && process.env && process.env.__MINIMATCH_TESTING_PLATFORM__ || process.platform : "posix";
-    var path6 = {
+    var path7 = {
       win32: { sep: "\\" },
       posix: { sep: "/" }
     };
-    exports2.sep = defaultPlatform === "win32" ? path6.win32.sep : path6.posix.sep;
+    exports2.sep = defaultPlatform === "win32" ? path7.win32.sep : path7.posix.sep;
     exports2.minimatch.sep = exports2.sep;
     exports2.GLOBSTAR = Symbol("globstar **");
     exports2.minimatch.GLOBSTAR = exports2.GLOBSTAR;
@@ -12908,8 +12908,8 @@ var require_utils2 = __commonJS({
       }
       return output;
     };
-    exports2.basename = (path6, { windows } = {}) => {
-      const segs = path6.split(windows ? /[\\/]/ : "/");
+    exports2.basename = (path7, { windows } = {}) => {
+      const segs = path7.split(windows ? /[\\/]/ : "/");
       const last = segs[segs.length - 1];
       if (last === "") {
         return segs[segs.length - 2];
@@ -14426,11 +14426,11 @@ var require_dist = __commonJS({
       value: mod,
       enumerable: true
     }) : target, mod));
-    var path6 = __toESM2(require("path"));
-    var fs3 = __toESM2(require("fs"));
+    var path7 = __toESM2(require("path"));
+    var fs4 = __toESM2(require("fs"));
     function cleanPath(path$1) {
-      let normalized = (0, path6.normalize)(path$1);
-      if (normalized.length > 1 && normalized[normalized.length - 1] === path6.sep) normalized = normalized.substring(0, normalized.length - 1);
+      let normalized = (0, path7.normalize)(path$1);
+      if (normalized.length > 1 && normalized[normalized.length - 1] === path7.sep) normalized = normalized.substring(0, normalized.length - 1);
       return normalized;
     }
     var SLASHES_REGEX = /[\\/]/g;
@@ -14444,7 +14444,7 @@ var require_dist = __commonJS({
     function normalizePath(path$1, options) {
       const { resolvePaths, normalizePath: normalizePath$1, pathSeparator } = options;
       const pathNeedsCleaning = process.platform === "win32" && path$1.includes("/") || path$1.startsWith(".");
-      if (resolvePaths) path$1 = (0, path6.resolve)(path$1);
+      if (resolvePaths) path$1 = (0, path7.resolve)(path$1);
       if (normalizePath$1 || pathNeedsCleaning) path$1 = cleanPath(path$1);
       if (path$1 === ".") return "";
       const needsSeperator = path$1[path$1.length - 1] !== pathSeparator;
@@ -14457,7 +14457,7 @@ var require_dist = __commonJS({
       return function(filename, directoryPath) {
         const sameRoot = directoryPath.startsWith(root);
         if (sameRoot) return directoryPath.slice(root.length) + filename;
-        else return convertSlashes((0, path6.relative)(root, directoryPath), options.pathSeparator) + options.pathSeparator + filename;
+        else return convertSlashes((0, path7.relative)(root, directoryPath), options.pathSeparator) + options.pathSeparator + filename;
       };
     }
     function joinPath(filename) {
@@ -14569,13 +14569,13 @@ var require_dist = __commonJS({
     }
     function isRecursive(path$1, resolved, state) {
       if (state.options.useRealPaths) return isRecursiveUsingRealPaths(resolved, state);
-      let parent = (0, path6.dirname)(path$1);
+      let parent = (0, path7.dirname)(path$1);
       let depth = 1;
       while (parent !== state.root && depth < 2) {
         const resolvedPath = state.symlinks.get(parent);
         const isSameRoot = !!resolvedPath && (resolvedPath === resolved || resolvedPath.startsWith(resolved) || resolved.startsWith(resolvedPath));
         if (isSameRoot) depth++;
-        else parent = (0, path6.dirname)(parent);
+        else parent = (0, path7.dirname)(parent);
       }
       state.symlinks.set(path$1, resolved);
       return depth > 1;
@@ -14724,7 +14724,7 @@ var require_dist = __commonJS({
           symlinks: /* @__PURE__ */ new Map(),
           visited: [""].slice(0, 0),
           controller: new Aborter(),
-          fs: options.fs || fs3
+          fs: options.fs || fs4
         };
         this.joinPath = build$7(this.root, options);
         this.pushDirectory = build$6(this.root, options);
@@ -14762,8 +14762,8 @@ var require_dist = __commonJS({
                 this.walkDirectory(this.state, resolvedPath, useRealPaths ? resolvedPath : path$1 + pathSeparator, depth - 1, this.walk);
               } else {
                 resolvedPath = useRealPaths ? resolvedPath : path$1;
-                const filename = (0, path6.basename)(resolvedPath);
-                const directoryPath$1 = normalizePath((0, path6.dirname)(resolvedPath), this.state.options);
+                const filename = (0, path7.basename)(resolvedPath);
+                const directoryPath$1 = normalizePath((0, path7.dirname)(resolvedPath), this.state.options);
                 resolvedPath = this.joinPath(filename, directoryPath$1);
                 this.pushFile(resolvedPath, files, this.state.counts, filters);
               }
@@ -14815,7 +14815,7 @@ var require_dist = __commonJS({
       options = {
         maxDepth: Infinity,
         suppressErrors: true,
-        pathSeparator: path6.sep,
+        pathSeparator: path7.sep,
         filters: []
       };
       globFunction;
@@ -14959,8 +14959,8 @@ var require_dist2 = __commonJS({
       value: mod,
       enumerable: true
     }) : target, mod));
-    var fs3 = require("fs");
-    var path6 = require("path");
+    var fs4 = require("fs");
+    var path7 = require("path");
     var url = require("url");
     var fdir = require_dist();
     var picomatch = require_picomatch2();
@@ -15019,8 +15019,8 @@ var require_dist2 = __commonJS({
         };
         return (p, isDir) => isDir && p !== "." ? p.slice(0, -1) : p;
       }
-      if (absolute) return (p) => path6.posix.relative(cwd, p) || ".";
-      return (p) => path6.posix.relative(cwd, `${root}/${p}`) || ".";
+      if (absolute) return (p) => path7.posix.relative(cwd, p) || ".";
+      return (p) => path7.posix.relative(cwd, `${root}/${p}`) || ".";
     }
     function buildRelative(cwd, root) {
       if (root.startsWith(`${cwd}/`)) {
@@ -15028,7 +15028,7 @@ var require_dist2 = __commonJS({
         return (p) => `${prefix}/${p}`;
       }
       return (p) => {
-        const result = path6.posix.relative(cwd, `${root}/${p}`);
+        const result = path7.posix.relative(cwd, `${root}/${p}`);
         return p[p.length - 1] === "/" && result !== "" ? `${result}/` : result || ".";
       };
     }
@@ -15071,7 +15071,7 @@ var require_dist2 = __commonJS({
       if (pattern[pattern.length - 1] === "/") result = pattern.slice(0, -1);
       if (result[result.length - 1] !== "*" && opts.expandDirectories) result += "/**";
       const escapedCwd = escapePath(cwd);
-      result = (0, path6.isAbsolute)(result.replace(ESCAPING_BACKSLASHES, "")) ? path6.posix.relative(escapedCwd, result) : path6.posix.normalize(result);
+      result = (0, path7.isAbsolute)(result.replace(ESCAPING_BACKSLASHES, "")) ? path7.posix.relative(escapedCwd, result) : path7.posix.normalize(result);
       const parentDir = (_PARENT_DIRECTORY$exe = PARENT_DIRECTORY.exec(result)) === null || _PARENT_DIRECTORY$exe === void 0 ? void 0 : _PARENT_DIRECTORY$exe[0];
       const parts = splitPattern(result);
       if (parentDir) {
@@ -15082,7 +15082,7 @@ var require_dist2 = __commonJS({
           result = result.slice(0, (n - i - 1) * 3) + result.slice((n - i) * 3 + parts[i + n].length + 1) || ".";
           i++;
         }
-        const potentialRoot = path6.posix.join(cwd, parentDir.slice(i * 3));
+        const potentialRoot = path7.posix.join(cwd, parentDir.slice(i * 3));
         if (potentialRoot[0] !== "." && props.root.length > potentialRoot.length) {
           props.root = potentialRoot;
           props.depthOffset = -n + i;
@@ -15104,7 +15104,7 @@ var require_dist2 = __commonJS({
         }
         props.depthOffset = newCommonPath.length;
         props.commonPath = newCommonPath;
-        props.root = newCommonPath.length > 0 ? path6.posix.join(cwd, ...newCommonPath) : cwd;
+        props.root = newCommonPath.length > 0 ? path7.posix.join(cwd, ...newCommonPath) : cwd;
       }
       return result;
     }
@@ -15156,13 +15156,13 @@ var require_dist2 = __commonJS({
       if (options.deep !== void 0) maxDepth = Math.round(options.deep - props.depthOffset);
       const crawler = new fdir.fdir({
         filters: [debug ? (p, isDirectory) => {
-          const path7 = format(p, isDirectory);
-          const matches = matcher(path7) && !ignore(path7);
-          if (matches) log2(`matched ${path7}`);
+          const path8 = format(p, isDirectory);
+          const matches = matcher(path8) && !ignore(path8);
+          if (matches) log2(`matched ${path8}`);
           return matches;
         } : (p, isDirectory) => {
-          const path7 = format(p, isDirectory);
-          return matcher(path7) && !ignore(path7);
+          const path8 = format(p, isDirectory);
+          return matcher(path8) && !ignore(path8);
         }],
         exclude: debug ? (_, p) => {
           const skipped = excludePredicate(_, p);
@@ -15204,15 +15204,15 @@ var require_dist2 = __commonJS({
         ...defaultOptions,
         ...options
       };
-      opts.cwd = (opts.cwd instanceof URL ? (0, url.fileURLToPath)(opts.cwd) : (0, path6.resolve)(opts.cwd)).replace(BACKSLASHES, "/");
+      opts.cwd = (opts.cwd instanceof URL ? (0, url.fileURLToPath)(opts.cwd) : (0, path7.resolve)(opts.cwd)).replace(BACKSLASHES, "/");
       opts.ignore = ensureStringArray(opts.ignore);
       opts.fs && (opts.fs = {
-        readdir: opts.fs.readdir || fs3.readdir,
-        readdirSync: opts.fs.readdirSync || fs3.readdirSync,
-        realpath: opts.fs.realpath || fs3.realpath,
-        realpathSync: opts.fs.realpathSync || fs3.realpathSync,
-        stat: opts.fs.stat || fs3.stat,
-        statSync: opts.fs.statSync || fs3.statSync
+        readdir: opts.fs.readdir || fs4.readdir,
+        readdirSync: opts.fs.readdirSync || fs4.readdirSync,
+        realpath: opts.fs.realpath || fs4.realpath,
+        realpathSync: opts.fs.realpathSync || fs4.realpathSync,
+        stat: opts.fs.stat || fs4.stat,
+        statSync: opts.fs.statSync || fs4.statSync
       });
       if (opts.debug) log2("globbing with options:", opts);
       return opts;
@@ -15615,11 +15615,11 @@ var require_find_root = __commonJS({
 // node_modules/lilconfig/src/index.js
 var require_src2 = __commonJS({
   "node_modules/lilconfig/src/index.js"(exports2, module2) {
-    var path6 = require("path");
-    var fs3 = require("fs");
-    var os2 = require("os");
+    var path7 = require("path");
+    var fs4 = require("fs");
+    var os3 = require("os");
     var url = require("url");
-    var fsReadFileAsync = fs3.promises.readFile;
+    var fsReadFileAsync = fs4.promises.readFile;
     function getDefaultSearchPlaces(name, sync) {
       return [
         "package.json",
@@ -15638,7 +15638,7 @@ var require_src2 = __commonJS({
       ];
     }
     function parentDir(p) {
-      return path6.dirname(p) || path6.sep;
+      return path7.dirname(p) || path7.sep;
     }
     var jsonLoader = (_, content) => JSON.parse(content);
     var requireFunc = typeof __webpack_require__ === "function" ? __non_webpack_require__ : require;
@@ -15678,7 +15678,7 @@ var require_src2 = __commonJS({
     module2.exports.defaultLoaders = defaultLoaders;
     function getOptions(name, options, sync) {
       const conf = {
-        stopDir: os2.homedir(),
+        stopDir: os3.homedir(),
         searchPlaces: getDefaultSearchPlaces(name, sync),
         ignoreEmptySearchPlaces: true,
         cache: true,
@@ -15691,7 +15691,7 @@ var require_src2 = __commonJS({
         }
       };
       conf.searchPlaces.forEach((place) => {
-        const key = path6.extname(place) || "noExt";
+        const key = path7.extname(place) || "noExt";
         const loader = conf.loaders[key];
         if (!loader) {
           throw new Error(`Missing loader for extension "${place}"`);
@@ -15753,14 +15753,14 @@ var require_src2 = __commonJS({
               visited.add(dir);
             }
             for (const searchPlace of searchPlaces) {
-              const filepath = path6.join(dir, searchPlace);
+              const filepath = path7.join(dir, searchPlace);
               try {
-                await fs3.promises.access(filepath);
+                await fs4.promises.access(filepath);
               } catch {
                 continue;
               }
               const content = String(await fsReadFileAsync(filepath));
-              const loaderKey = path6.extname(searchPlace) || "noExt";
+              const loaderKey = path7.extname(searchPlace) || "noExt";
               const loader = loaders[loaderKey];
               if (searchPlace === "package.json") {
                 const pkg = await loader(filepath, content);
@@ -15798,11 +15798,11 @@ var require_src2 = __commonJS({
         },
         async load(filepath) {
           validateFilePath(filepath);
-          const absPath = path6.resolve(process.cwd(), filepath);
+          const absPath = path7.resolve(process.cwd(), filepath);
           if (cache && loadCache.has(absPath)) {
             return loadCache.get(absPath);
           }
-          const { base, ext } = path6.parse(absPath);
+          const { base, ext } = path7.parse(absPath);
           const loaderKey = ext || "noExt";
           const loader = loaders[loaderKey];
           validateLoader(loader, loaderKey);
@@ -15885,15 +15885,15 @@ var require_src2 = __commonJS({
               visited.add(dir);
             }
             for (const searchPlace of searchPlaces) {
-              const filepath = path6.join(dir, searchPlace);
+              const filepath = path7.join(dir, searchPlace);
               try {
-                fs3.accessSync(filepath);
+                fs4.accessSync(filepath);
               } catch {
                 continue;
               }
-              const loaderKey = path6.extname(searchPlace) || "noExt";
+              const loaderKey = path7.extname(searchPlace) || "noExt";
               const loader = loaders[loaderKey];
-              const content = String(fs3.readFileSync(filepath));
+              const content = String(fs4.readFileSync(filepath));
               if (searchPlace === "package.json") {
                 const pkg = loader(filepath, content);
                 const maybeConfig = getPackageProp(packageProp, pkg);
@@ -15930,15 +15930,15 @@ var require_src2 = __commonJS({
         },
         load(filepath) {
           validateFilePath(filepath);
-          const absPath = path6.resolve(process.cwd(), filepath);
+          const absPath = path7.resolve(process.cwd(), filepath);
           if (cache && loadCache.has(absPath)) {
             return loadCache.get(absPath);
           }
-          const { base, ext } = path6.parse(absPath);
+          const { base, ext } = path7.parse(absPath);
           const loaderKey = ext || "noExt";
           const loader = loaders[loaderKey];
           validateLoader(loader, loaderKey);
-          const content = String(fs3.readFileSync(absPath));
+          const content = String(fs4.readFileSync(absPath));
           if (base === "package.json") {
             const pkg = loader(absPath, content);
             return transform({
@@ -15996,8 +15996,8 @@ var require_read_pjson = __commonJS({
     var logger_1 = require_logger();
     var fs_1 = require_fs();
     var debug = (0, logger_1.makeDebug)("read-pjson");
-    async function readPjson(path6) {
-      const pjsonPath = (0, node_path_1.join)(path6, "package.json");
+    async function readPjson(path7) {
+      const pjsonPath = (0, node_path_1.join)(path7, "package.json");
       if (process.env.OCLIF_DISABLE_RC) {
         debug("OCLIF_DISABLE_RC is set, skipping rc search");
         return (0, fs_1.readJson)(pjsonPath);
@@ -16007,7 +16007,7 @@ var require_read_pjson = __commonJS({
         debug(`found oclif config in ${pjsonPath}`);
         return pjson;
       }
-      debug(`searching for oclif config in ${path6}`);
+      debug(`searching for oclif config in ${path7}`);
       const explorer = (0, lilconfig_1.lilconfig)("oclif", {
         /**
          * Remove the following from the defaults:
@@ -16024,14 +16024,14 @@ var require_read_pjson = __commonJS({
           "oclif.config.mjs",
           "oclif.config.cjs"
         ],
-        stopDir: path6
+        stopDir: path7
       });
-      const result = await explorer.search(path6);
+      const result = await explorer.search(path7);
       if (!result?.config) {
-        debug(`no oclif config found in ${path6}`);
+        debug(`no oclif config found in ${path7}`);
         return pjson;
       }
-      debug(`found oclif config for ${path6}: %O`, result);
+      debug(`found oclif config for ${path7}: %O`, result);
       return {
         ...pjson,
         oclif: result?.config ?? {}
@@ -16459,12 +16459,12 @@ var require_plugin_loader = __commonJS({
           const plugins = findMatchingDependencies(opts.rootPlugin.pjson.dependencies ?? {}, corePlugins);
           await this.loadPlugins(opts.rootPlugin.root, "core", plugins);
         }
-        const { core: pluginAdditionsCore, path: path6 } = opts.pluginAdditions ?? { core: [] };
+        const { core: pluginAdditionsCore, path: path7 } = opts.pluginAdditions ?? { core: [] };
         if (pluginAdditionsCore) {
-          if (path6) {
-            const pjson = await (0, fs_1.readJson)((0, node_path_1.join)(path6, "package.json"));
+          if (path7) {
+            const pjson = await (0, fs_1.readJson)((0, node_path_1.join)(path7, "package.json"));
             const plugins = findMatchingDependencies(pjson.dependencies ?? {}, pluginAdditionsCore);
-            await this.loadPlugins(path6, "core", plugins);
+            await this.loadPlugins(path7, "core", plugins);
           } else {
             const plugins = findMatchingDependencies(opts.rootPlugin.pjson.dependencies ?? {}, pluginAdditionsCore);
             await this.loadPlugins(opts.rootPlugin.root, "core", plugins);
@@ -16482,13 +16482,13 @@ var require_plugin_loader = __commonJS({
               const plugins = findMatchingDependencies(allDeps ?? {}, devPlugins);
               await this.loadPlugins(opts.rootPlugin.root, "dev", plugins);
             }
-            const { dev: pluginAdditionsDev, path: path6 } = opts.pluginAdditions ?? { core: [] };
+            const { dev: pluginAdditionsDev, path: path7 } = opts.pluginAdditions ?? { core: [] };
             if (pluginAdditionsDev) {
-              if (path6) {
-                const pjson = await (0, fs_1.readJson)((0, node_path_1.join)(path6, "package.json"));
+              if (path7) {
+                const pjson = await (0, fs_1.readJson)((0, node_path_1.join)(path7, "package.json"));
                 const allDeps = { ...pjson.dependencies, ...pjson.devDependencies };
                 const plugins = findMatchingDependencies(allDeps ?? {}, pluginAdditionsDev);
-                await this.loadPlugins(path6, "dev", plugins);
+                await this.loadPlugins(path7, "dev", plugins);
               } else {
                 const allDeps = { ...opts.rootPlugin.pjson.dependencies, ...opts.rootPlugin.pjson.devDependencies };
                 const plugins = findMatchingDependencies(allDeps ?? {}, pluginAdditionsDev);
@@ -19537,10 +19537,10 @@ var require_lib = __commonJS({
       if (process.env.OCLIF_DISABLE_ENGINE_WARNING && (0, util_1.isTruthy)(process.env.OCLIF_DISABLE_ENGINE_WARNING))
         return;
       try {
-        const path6 = require("node:path");
+        const path7 = require("node:path");
         const semver = require_semver2();
-        const root = path6.join(__dirname, "..");
-        const pjson = require(path6.join(root, "package.json"));
+        const root = path7.join(__dirname, "..");
+        const pjson = require(path7.join(root, "package.json"));
         if (!semver.satisfies(process.versions.node, pjson.engines.node)) {
           process.emitWarning(`Node version must be ${pjson.engines.node} to use this CLI. Current node version: ${process.versions.node}`);
         }
@@ -21125,14 +21125,14 @@ var require_assocPath = __commonJS({
     var _isInteger2 = require_isInteger();
     var _assoc2 = require_assoc();
     var isNil3 = require_isNil();
-    var assocPath = /* @__PURE__ */ _curry32(function assocPath2(path6, val, obj) {
-      if (path6.length === 0) {
+    var assocPath = /* @__PURE__ */ _curry32(function assocPath2(path7, val, obj) {
+      if (path7.length === 0) {
         return val;
       }
-      var idx = path6[0];
-      if (path6.length > 1) {
-        var nextObj = !isNil3(obj) && _has2(idx, obj) ? obj[idx] : _isInteger2(path6[1]) ? [] : {};
-        val = assocPath2(Array.prototype.slice.call(path6, 1), val, nextObj);
+      var idx = path7[0];
+      if (path7.length > 1) {
+        var nextObj = !isNil3(obj) && _has2(idx, obj) ? obj[idx] : _isInteger2(path7[1]) ? [] : {};
+        val = assocPath2(Array.prototype.slice.call(path7, 1), val, nextObj);
       }
       return _assoc2(idx, val, obj);
     });
@@ -22709,18 +22709,18 @@ var require_dissocPath = __commonJS({
       }
       return result;
     }
-    var dissocPath = /* @__PURE__ */ _curry22(function dissocPath2(path6, obj) {
+    var dissocPath = /* @__PURE__ */ _curry22(function dissocPath2(path7, obj) {
       if (obj == null) {
         return obj;
       }
-      switch (path6.length) {
+      switch (path7.length) {
         case 0:
           return obj;
         case 1:
-          return _dissoc2(path6[0], obj);
+          return _dissoc2(path7[0], obj);
         default:
-          var head2 = path6[0];
-          var tail2 = Array.prototype.slice.call(path6, 1);
+          var head2 = path7[0];
+          var tail2 = Array.prototype.slice.call(path7, 1);
           if (obj[head2] == null) {
             return _shallowCloneObject(head2, obj);
           } else {
@@ -24250,10 +24250,10 @@ var require_path = __commonJS({
   "node_modules/ramda/src/path.js"(exports2, module2) {
     var _curry22 = require_curry2();
     var paths = require_paths();
-    var path6 = /* @__PURE__ */ _curry22(function path7(pathAr, obj) {
+    var path7 = /* @__PURE__ */ _curry22(function path8(pathAr, obj) {
       return paths([pathAr], obj)[0];
     });
-    module2.exports = path6;
+    module2.exports = path7;
   }
 });
 
@@ -24263,9 +24263,9 @@ var require_lensPath = __commonJS({
     var _curry12 = require_curry1();
     var assocPath = require_assocPath();
     var lens = require_lens();
-    var path6 = require_path();
+    var path7 = require_path();
     var lensPath = /* @__PURE__ */ _curry12(function lensPath2(p) {
-      return lens(path6(p), assocPath(p));
+      return lens(path7(p), assocPath(p));
     });
     module2.exports = lensPath;
   }
@@ -24652,18 +24652,18 @@ var require_modifyPath = __commonJS({
     var _has2 = require_has();
     var _assoc2 = require_assoc();
     var _modify2 = require_modify();
-    var modifyPath = /* @__PURE__ */ _curry32(function modifyPath2(path6, fn, object) {
-      if (!_isObject2(object) && !_isArray2(object) || path6.length === 0) {
+    var modifyPath = /* @__PURE__ */ _curry32(function modifyPath2(path7, fn, object) {
+      if (!_isObject2(object) && !_isArray2(object) || path7.length === 0) {
         return object;
       }
-      var idx = path6[0];
+      var idx = path7[0];
       if (!_has2(idx, object)) {
         return object;
       }
-      if (path6.length === 1) {
+      if (path7.length === 1) {
         return _modify2(idx, fn, object);
       }
-      var val = modifyPath2(Array.prototype.slice.call(path6, 1), fn, object[idx]);
+      var val = modifyPath2(Array.prototype.slice.call(path7, 1), fn, object[idx]);
       if (val === object[idx]) {
         return object;
       }
@@ -24973,9 +24973,9 @@ var require_pathEq = __commonJS({
   "node_modules/ramda/src/pathEq.js"(exports2, module2) {
     var _curry32 = require_curry3();
     var equals = require_equals2();
-    var path6 = require_path();
+    var path7 = require_path();
     var pathEq = /* @__PURE__ */ _curry32(function pathEq2(_path, val, obj) {
-      return equals(path6(_path, obj), val);
+      return equals(path7(_path, obj), val);
     });
     module2.exports = pathEq;
   }
@@ -24986,9 +24986,9 @@ var require_pathOr = __commonJS({
   "node_modules/ramda/src/pathOr.js"(exports2, module2) {
     var _curry32 = require_curry3();
     var defaultTo = require_defaultTo();
-    var path6 = require_path();
+    var path7 = require_path();
     var pathOr = /* @__PURE__ */ _curry32(function pathOr2(d, p, obj) {
-      return defaultTo(d, path6(p, obj));
+      return defaultTo(d, path7(p, obj));
     });
     module2.exports = pathOr;
   }
@@ -24998,9 +24998,9 @@ var require_pathOr = __commonJS({
 var require_pathSatisfies = __commonJS({
   "node_modules/ramda/src/pathSatisfies.js"(exports2, module2) {
     var _curry32 = require_curry3();
-    var path6 = require_path();
+    var path7 = require_path();
     var pathSatisfies = /* @__PURE__ */ _curry32(function pathSatisfies2(pred, propPath, obj) {
-      return pred(path6(propPath, obj));
+      return pred(path7(propPath, obj));
     });
     module2.exports = pathSatisfies;
   }
@@ -25222,10 +25222,10 @@ var require_propSatisfies = __commonJS({
 var require_props = __commonJS({
   "node_modules/ramda/src/props.js"(exports2, module2) {
     var _curry22 = require_curry2();
-    var path6 = require_path();
+    var path7 = require_path();
     var props = /* @__PURE__ */ _curry22(function props2(ps3, obj) {
       return ps3.map(function(p) {
-        return path6([p], obj);
+        return path7([p], obj);
       });
     });
     module2.exports = props;
@@ -27166,10 +27166,10 @@ var require_vendor_core = __commonJS({
         exports22.sync = exports22.isexe = void 0;
         var fs_1 = require("fs");
         var promises_1 = require("fs").promises;
-        var isexe = (_0, ..._1) => __async(null, [_0, ..._1], function* (path6, options = {}) {
+        var isexe = (_0, ..._1) => __async(null, [_0, ..._1], function* (path7, options = {}) {
           const { ignoreErrors = false } = options;
           try {
-            return checkStat(yield (0, promises_1.stat)(path6), options);
+            return checkStat(yield (0, promises_1.stat)(path7), options);
           } catch (e) {
             const er = e;
             if (ignoreErrors || er.code === "EACCES")
@@ -27178,10 +27178,10 @@ var require_vendor_core = __commonJS({
           }
         });
         exports22.isexe = isexe;
-        var sync = (path6, options = {}) => {
+        var sync = (path7, options = {}) => {
           const { ignoreErrors = false } = options;
           try {
-            return checkStat((0, fs_1.statSync)(path6), options);
+            return checkStat((0, fs_1.statSync)(path7), options);
           } catch (e) {
             const er = e;
             if (ignoreErrors || er.code === "EACCES")
@@ -27218,10 +27218,10 @@ var require_vendor_core = __commonJS({
         exports22.sync = exports22.isexe = void 0;
         var fs_1 = require("fs");
         var promises_1 = require("fs").promises;
-        var isexe = (_0, ..._1) => __async(null, [_0, ..._1], function* (path6, options = {}) {
+        var isexe = (_0, ..._1) => __async(null, [_0, ..._1], function* (path7, options = {}) {
           const { ignoreErrors = false } = options;
           try {
-            return checkStat(yield (0, promises_1.stat)(path6), path6, options);
+            return checkStat(yield (0, promises_1.stat)(path7), path7, options);
           } catch (e) {
             const er = e;
             if (ignoreErrors || er.code === "EACCES")
@@ -27230,10 +27230,10 @@ var require_vendor_core = __commonJS({
           }
         });
         exports22.isexe = isexe;
-        var sync = (path6, options = {}) => {
+        var sync = (path7, options = {}) => {
           const { ignoreErrors = false } = options;
           try {
-            return checkStat((0, fs_1.statSync)(path6), path6, options);
+            return checkStat((0, fs_1.statSync)(path7), path7, options);
           } catch (e) {
             const er = e;
             if (ignoreErrors || er.code === "EACCES")
@@ -27242,7 +27242,7 @@ var require_vendor_core = __commonJS({
           }
         };
         exports22.sync = sync;
-        var checkPathExt = (path6, options) => {
+        var checkPathExt = (path7, options) => {
           const { pathExt = process.env.PATHEXT || "" } = options;
           const peSplit = pathExt.split(";");
           if (peSplit.indexOf("") !== -1) {
@@ -27250,14 +27250,14 @@ var require_vendor_core = __commonJS({
           }
           for (let i = 0; i < peSplit.length; i++) {
             const p = peSplit[i].toLowerCase();
-            const ext = path6.substring(path6.length - p.length).toLowerCase();
+            const ext = path7.substring(path7.length - p.length).toLowerCase();
             if (p && ext === p) {
               return true;
             }
           }
           return false;
         };
-        var checkStat = (stat, path6, options) => stat.isFile() && checkPathExt(path6, options);
+        var checkStat = (stat, path7, options) => stat.isFile() && checkPathExt(path7, options);
       }
     });
     var require_options = __commonJS2({
@@ -28686,7 +28686,7 @@ var require_core = __commonJS({
       defaults: () => defaults2,
       kill: () => kill2,
       log: () => log2,
-      os: () => os2,
+      os: () => os3,
       path: () => import_node_path.default,
       ps: () => import_vendor_core3.ps,
       quote: () => import_util2.quote,
@@ -29049,7 +29049,7 @@ ${details}`;
     var import_util = require_util4();
     var import_internals = require_internals();
     var import_node_path = __toESM2(require("path"), 1);
-    var os2 = __toESM2(require("os"), 1);
+    var os3 = __toESM2(require("os"), 1);
     var import_vendor_core3 = require_vendor_core();
     var import_util2 = require_util4();
     var CWD = Symbol("processCwd");
@@ -29882,9 +29882,9 @@ var require_vendor_extra = __commonJS({
         "use strict";
         Object.defineProperty(exports22, "__esModule", { value: true });
         exports22.convertPosixPathToPattern = exports22.convertWindowsPathToPattern = exports22.convertPathToPattern = exports22.escapePosixPath = exports22.escapeWindowsPath = exports22.escape = exports22.removeLeadingDotSegment = exports22.makeAbsolute = exports22.unixify = void 0;
-        var os2 = require("os");
+        var os3 = require("os");
         var path32 = require("path");
-        var IS_WINDOWS_PLATFORM = os2.platform() === "win32";
+        var IS_WINDOWS_PLATFORM = os3.platform() === "win32";
         var LEADING_DOT_SEGMENT_CHARACTERS_COUNT = 2;
         var POSIX_UNESCAPED_GLOB_SYMBOLS_RE = /(\\?)([()*?[\]{|}]|^!|[!+@](?=\()|\\(?![!()*+?@[\]{|}]))/g;
         var WINDOWS_UNESCAPED_GLOB_SYMBOLS_RE = /(\\?)([()[\]{}]|^!|[!+@](?=\())/g;
@@ -35017,8 +35017,8 @@ var require_vendor_extra = __commonJS({
         Object.defineProperty(exports22, "__esModule", { value: true });
         exports22.DEFAULT_FILE_SYSTEM_ADAPTER = void 0;
         var fs6 = require("fs");
-        var os2 = require("os");
-        var CPU_COUNT = Math.max(os2.cpus().length, 1);
+        var os3 = require("os");
+        var CPU_COUNT = Math.max(os3.cpus().length, 1);
         exports22.DEFAULT_FILE_SYSTEM_ADAPTER = {
           lstat: fs6.lstat,
           lstatSync: fs6.lstatSync,
@@ -39720,10 +39720,10 @@ var require_vendor_extra = __commonJS({
           }
           n2(ar, "defaultControllerBrandCheckException$1");
           function ns(e, t3) {
-            return Ie(e._readableStreamController) ? is3(e) : os2(e);
+            return Ie(e._readableStreamController) ? is3(e) : os3(e);
           }
           n2(ns, "ReadableStreamTee");
-          function os2(e, t3) {
+          function os3(e, t3) {
             const r2 = Qe(e);
             let s = false, u = false, c2 = false, d = false, m2, R3, y, C2, P2;
             const B2 = A((x2) => {
@@ -39763,7 +39763,7 @@ var require_vendor_extra = __commonJS({
             }
             return n2(Te, "startAlgorithm"), y = Et(Te, ae, nt), C2 = Et(Te, ae, Oe), I2(r2._closedPromise, (x2) => (oe(y._readableStreamController, x2), oe(C2._readableStreamController, x2), (!c2 || !d) && P2(void 0), null)), [y, C2];
           }
-          n2(os2, "ReadableStreamDefaultTee");
+          n2(os3, "ReadableStreamDefaultTee");
           function is3(e) {
             let t3 = Qe(e), r2 = false, s = false, u = false, c2 = false, d = false, m2, R3, y, C2, P2;
             const B2 = A((_) => {
@@ -42412,9 +42412,9 @@ Content-Type: ${p2.type || "application/octet-stream"}\r
       if (!match) {
         return false;
       }
-      const dirname = match[1];
-      const hasWildcards = /[*?[\]{}]/.test(dirname);
-      const hasExtension = import_node_path2.default.extname(dirname) && !dirname.startsWith(".");
+      const dirname2 = match[1];
+      const hasWildcards = /[*?[\]{}]/.test(dirname2);
+      const hasExtension = import_node_path2.default.extname(dirname2) && !dirname2.startsWith(".");
       return !hasWildcards && !hasExtension;
     };
     var getDirectoryGlob = ({ directoryPath, files, extensions }) => {
@@ -50683,8 +50683,13 @@ ${childList}`,
 };
 
 // modules/gather-cli/src/commands/stack/merge.ts
-var path4 = __toESM(require("path"));
+var os2 = __toESM(require("os"));
+var path5 = __toESM(require("path"));
 var import_core2 = __toESM(require_lib());
+
+// modules/gather-cli/src/gitFlow/stackMerge.ts
+var import_fs2 = __toESM(require("fs"));
+var path4 = __toESM(require("path"));
 
 // modules/gather-common-including-video/src/promises.ts
 var import_helpers3 = __toESM(require_helpers());
@@ -50737,6 +50742,24 @@ var MergeabilityUnknownError = (0, import_helpers2.createErrorClass)(
 var DoNotMergeError = (0, import_helpers2.createErrorClass)("DoNotMergeError", {
   defaultMessage: (m) => `#${m.prNumber} is marked ${DO_NOT_MERGE_MARKER} on GitHub, so it was left unmerged. Branches earlier in the range may already have landed.`
 });
+var sendShellOutputToFile = (logPath) => {
+  import_fs2.default.mkdirSync(path4.dirname(logPath), { recursive: true });
+  $.log = (entry) => {
+    switch (entry.kind) {
+      case "cmd":
+        import_fs2.default.appendFileSync(logPath, `$ ${entry.cmd}
+`);
+        break;
+      case "stdout":
+      case "stderr":
+        import_fs2.default.appendFileSync(logPath, entry.data);
+        break;
+      // Not exhaustive on purpose, because the file keeps only commands and their output.
+      default:
+        break;
+    }
+  };
+};
 var resolveMergeRange = (fullStackTopToBottom, to, prByBranch) => {
   const bottomToTop = fullStackTopToBottom.slice().reverse();
   if ((0, import_helpers.isNil)(to)) return { toMerge: bottomToTop, endBranch: null };
@@ -50813,6 +50836,7 @@ var mergeStack = async (opts) => {
   const first = (0, import_helpers.just)(opts.toMerge[0], "merge range must be non-empty");
   await $`gt checkout ${first.branch}`;
   for (const [index, target] of opts.toMerge.entries()) {
+    Logger.log(`Merging ${formatMergePlanLine(target.branch, target)}...`);
     await mergePr(
       target.prNumber,
       opts.trunk,
@@ -50902,11 +50926,20 @@ var StackMerge = class _StackMerge extends import_core2.Command {
       description: "submit every branch above the merged range that has a PR (if unset, prompts after --to, and submits when a blocked PR stops the merge)"
     })
   };
+  logPath = "";
   async run() {
     const { flags } = await this.parse(_StackMerge);
+    this.logPath = path5.join(
+      os2.tmpdir(),
+      "gt-stack-merge",
+      `${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}-${process.pid}.log`
+    );
+    sendShellOutputToFile(this.logPath);
+    Logger.log(`Full log file can be found at ${this.logPath}
+`);
     const commonDir = await gitCommonDir();
-    const trunk = this.readTrunkOrError(path4.join(commonDir, ".graphite_repo_config"));
-    const reader = buildSqliteReader(path4.join(commonDir, ".graphite_metadata.db"));
+    const trunk = this.readTrunkOrError(path5.join(commonDir, ".graphite_repo_config"));
+    const reader = buildSqliteReader(path5.join(commonDir, ".graphite_metadata.db"));
     const stack = await this.syncAndReadStack({ reader, commonDir, trunk });
     const range = this.resolveRangeOrError(stack, flags.to);
     const { mergeable: effectiveRange, blocked } = planMergeRange(range, stack.prByBranch);
@@ -50974,7 +51007,7 @@ Land these ${effectiveRange.toMerge.length} branch(es) into '${trunk}'? (y/N): `
       );
     }
     const fullStack = await this.resolveStack(sources.reader, branch, sources.trunk);
-    const prInfos = safeReadPrInfos(path4.join(sources.commonDir, ".graphite_pr_info"));
+    const prInfos = safeReadPrInfos(path5.join(sources.commonDir, ".graphite_pr_info"));
     return { fullStack, prByBranch: indexBy_default((pr) => pr.headRefName, prInfos) };
   }
   readTrunkOrError(repoConfigPath) {
@@ -51021,10 +51054,10 @@ ${childList}`,
   async gateOrError(trunk) {
     const gate = await runGate();
     if (gate.clean) return;
-    Logger.log("");
     this.error(
       [
         `Stack did not restack cleanly onto the latest '${trunk}'. We aborted the merge and returned everything to the starting state.`,
+        `Graphite's restack output is in ${this.logPath}.`,
         "",
         `Restack, fix the merge conflicts, submit, and then re-run \`${this.commandLine}\` again.`
       ].join("\n"),
@@ -51068,12 +51101,16 @@ ${childList}`,
           [
             e.message,
             "",
-            `Re-run \`${this.commandLine}\` once the PR is retargeted onto trunk.`
+            `Re-run \`${this.commandLine}\` once the PR is retargeted onto trunk.`,
+            `Full log: ${this.logPath}`
           ].join("\n"),
           { exit: 5 }
         );
       }
-      this.error(`Merge stopped: ${(0, import_helpers2.guaranteedError)(e).message}`, { exit: 5 });
+      this.error(`Merge stopped: ${(0, import_helpers2.guaranteedError)(e).message}
+Full log: ${this.logPath}`, {
+        exit: 5
+      });
     }
   }
   get commandLine() {
@@ -51083,13 +51120,13 @@ ${childList}`,
   // has one — but that guarantee lives in a filter the compiler can't see, so pin it here rather
   // than letting a missing number reach `gh pr merge` as an inferred target.
   toMergeTargets(toMerge, prByBranch) {
-    return toMerge.map((branch) => ({
-      branch,
-      prNumber: (0, import_helpers.just)(
-        prByBranch[branch]?.prNumber,
-        `no PR number for '${branch}', which the merge plan listed as mergeable`
-      )
-    }));
+    return toMerge.map((branch) => {
+      const pr = (0, import_helpers.just)(
+        prByBranch[branch],
+        `no PR for '${branch}', which the merge plan listed as mergeable`
+      );
+      return { branch, prNumber: pr.prNumber, title: pr.title };
+    });
   }
   printPlan(mergeable, blocked, trunk, prByBranch) {
     Logger.log(`Merge plan \u2014 landing onto '${trunk}', bottom to top:`);

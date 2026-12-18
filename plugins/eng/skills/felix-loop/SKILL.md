@@ -7,7 +7,7 @@ description: Monitor a GitHub PR or Graphite stack for blocking issues (failed C
 
 If `repo.md` sits next to this file, or `.claude/eng/felix-loop/repo.md` exists in this repo, read it first. It holds this repo's commands and conventions. Where it conflicts with this skill, follow it.
 
-Felix monitors a PR (or every PR in a Graphite stack), detects blocking signals — failed required CI checks, unresolved review threads, new comments, merge conflicts — and fixes them round by round until the PR is mergeable. You (the parent LLM) run the loop directly: bash for simple operations, subagents for reasoning-heavy work.
+Felix monitors a PR (or every PR in a Graphite stack), detects blocking signals — failed required CI checks, unresolved review threads, new comments, merge conflicts — and fixes them round by round until the PR is mergeable. A Sonnet runner works the loop and makes the fixes, and an Opus coordinator judges each signal (§"Who runs felix: opus-runs-sonnet-felix").
 
 A single PR is just a stack of size one. The loop is the same either way; the stack-specific steps (per-branch fixing, `gt restack`) degenerate to no-ops when there's one branch. This skill uses `gt` (Graphite) for all branch operations — see the graphite-workflow skill for its semantics and "defer to human" rules. If the target branch isn't Graphite-tracked at all, stop and ask the human to `gt track` it first.
 
@@ -61,19 +61,36 @@ Run every command in the foreground with the Bash tool's `timeout` at 900000, it
 - `gt-audit` takes from 30 seconds to 15 minutes on a big stack. Run it as `timeout 840 gt-audit`, or `gtimeout 840 gt-audit` where Homebrew coreutils only provides that name. Exit 124 means it ran out of time. In Phase 2, check the stack by diff the way an inconclusive finding is checked. In a trunk sync, stop.
 - Tests, the typecheck, and `gt restack` take the same Bash `timeout`.
 
-When felix runs as a subagent, a result that says it's waiting on something means the loop stopped. The coordinator checks `gt log short` and `git status` in felix's worktree, then continues the agent with `SendMessage` and what it found.
+## Who runs felix: opus-runs-sonnet-felix
 
-## Model tiers
+Felix runs as a Sonnet subagent under an Opus coordinator. Use this setup unless the user explicitly asks for another one, such as "run felix on Opus" or "run it in this session".
 
-`nextAction.ts` (see above) replaced the Sonnet gather-and-distill subagent that used to run every round — gathering, filtering, and gating are plain code now, so there's no per-round LLM cost while nothing's actionable. What's left is judgment work, all on one tier:
+The coordinator is the session the user started felix from, on Opus. It launches felix as a background subagent with `model: "sonnet"` and the prompt "Run the felix loop on PR #<top>." Send that prompt as written. Scope limits like "leave downstack PRs alone" and requests for a closing report make the runner skip threads, and the skill already covers every PR in the stack. Then it writes the agent's ID to `.repo/felix/runner-id`. A finished subagent drops off `ListAgents`, but `SendMessage` to that ID still resumes it with its context.
 
-| Work                                                   | Model    | Why                                                                             |
-| ------------------------------------------------------ | -------- | ------------------------------------------------------------------------------- |
-| Parent loop (triage, decide, sequence, recover)        | **Opus** | Reads the script's payload, classifies signals, and sequences fix subagents     |
-| Fix / Test-fix (Phase 2)                               | **Opus** | Real code edits and regression debugging — no token upside to cheaping this out |
-| Conflict resolution, category 3 only (Phase 2 restack) | **Opus** | Has to work out what both sides meant, sometimes from the commit history        |
+The runner is felix on Sonnet. It follows this skill with four changes:
 
-For a failed required check, the parent reads the redacted CI log directly (`gh run view <workflow_run_id> --log-failed | tail -80`, then apply §"Redacting secrets") only when it's actually triaging that failure this round — never speculatively.
+1. After each TRIAGE result, it changes nothing yet. It takes the bottom-most branch with signals and ends its turn with a triage packet for that branch. Each entry names the signal id, PR, file and lines. It quotes the comment. It also has up to 40 lines of the code the signal points at, the class the runner would give it, and the change it would make in two sentences.
+2. The coordinator answers with a class and a Decision per signal, and the runner follows them. If the code makes a Decision wrong or impossible, the runner ends its turn and says why.
+3. It ends its turn and reports on any STOP, and on a category 3 restack conflict (Phase 2).
+4. Otherwise it keeps going without asking. On DONE it ends with one line per thread saying what it did.
+
+Every thread signal ends in an action on GitHub: a pushed fix with its reply, a `[felix] Decision needed —` reply, or a deferral reply that links a ticket. A `ci_failure` signal has no thread to reply on, so it ends in a pushed fix or in `next_action_dismissed_ci_failures`. A runner result that lists signals it left alone is a triage packet, whatever it calls itself, so the coordinator answers it. It never hands that list to the user as flagged or left for them.
+
+The coordinator judges every signal in a packet, and reads the code when the excerpt isn't enough. It answers with `SendMessage`:
+
+- A FIXABLE signal gets a Decision: the change to make, the names to use, and what to leave alone.
+- An AMBIGUOUS signal gets the question to ask.
+- An UNHANDLEABLE signal gets the reason and the ticket text.
+
+On a STOP the coordinator works out the next step and answers the same way. On a category 3 conflict it resolves the files by the Conflict Resolution template in [subagent-prompts.md](subagent-prompts.md). Then it runs `git add` and `gt continue`, and tells the runner to carry on. Apart from that it doesn't edit files, run `gt` or post replies. Between packets the user can talk with it about any thread.
+
+A runner result that says it's waiting on something means the loop stopped. The coordinator checks `gt log short` and `git status` in felix's worktree, then continues the runner with `SendMessage` and what it found.
+
+When the user overrides the setup and felix runs in one session, that session does the coordinator's part too.
+
+A replay of one of Andrew's review sittings tried four model splits. This one met 11 of his 13 threads for $6.31. Opus with Opus fix subagents met 12 for $9.75. The thread it missed was a fold that the Opus coordinator chose to ask about. Sonnet fix subagents under an Opus loop saved nothing, because the Opus loop still read and checked every fix.
+
+The runner reads a failed check's CI log only in the round it triages that failure. It runs `gh run view <workflow_run_id> --log-failed | tail -80`, then applies §"Redacting secrets".
 
 ## Parameters
 
@@ -156,16 +173,16 @@ The script above owns the loop shape: gather → filter → gate → poll, repea
     gt checkout <branch>
 
     for each file group on this branch:
-      dispatch the Fix Subagent on the capable tier (Opus — see §"Model
-      tiers") with the signals, file paths, PR description, and any
-      skills repo.md names. For a
-      CI-failure signal, fetch and redact the log yourself first
-      (§"Redacting secrets"), then pass the redacted excerpt — not the
-      raw log. collect: files changed, signal summaries, commit fragment.
+      make the fix yourself, by the Fix Subagent template's rules. Use
+      the signals, file paths, PR description, and any skills repo.md
+      names. For a
+      CI-failure signal, fetch and redact the log first
+      (§"Redacting secrets"), then work from the redacted excerpt, not
+      the raw log. collect: files changed, signal summaries, commit fragment.
 
     run tests for this branch (the repo's test command, see AGENTS.md or CLAUDE.md).
     if new failures introduced this round:
-      dispatch the Test Fix Subagent (Opus) — ONE attempt.
+      fix it yourself, ONE attempt.
       if still failing:
         STOP. Continuing pushes a broken commit that cascades up the
         stack via restack. Clear this PR's pending_replies (they point
@@ -173,7 +190,7 @@ The script above owns the loop shape: gather → filter → gate → poll, repea
         broken, save state, stop — don't re-run the script this session.
 
     if staged changes exist:
-      verify each fix subagent's claimed signals against the diff
+      verify each fix's claimed signals against the diff
         (§"Verifying fix claims"). Dropped claims stay unresolved —
         the thread reopens next round (the script re-derives its
         disposition live, so there's nothing to un-mark).
@@ -203,33 +220,33 @@ The script above owns the loop shape: gather → filter → gate → poll, repea
       If every conflicted file at this pause is category 1 or 2:
       resolve and `git add` them all yourself, then `gt continue`.
       If any file at this pause is category 3: don't `git add` or
-      `gt continue` yet — dispatch the Conflict Resolution Subagent
-      (Opus) with the paused branch and the PR descriptions of both
+      `gt continue` yet. End your turn and report the conflict to the
+      coordinator, with the paused branch and the PR descriptions of both
       sides, covering every conflicted file at this pause (mechanical
-      ones included, so nothing half-staged is left behind). It
-      researches the commit that added the opposing code (`git log -L`
+      ones included, so nothing half-staged is left behind). The
+      coordinator researches the commit that added the opposing code (`git log -L`
       / `git blame` / `gh pr view`) for the category-3 files, stages
       everything, and runs `gt continue` itself — from here it owns the
       rest of the restack (every later pause, any category) until it
       finishes or a hunk can't be resolved; don't call `gt continue`
-      yourself once a category-3 dispatch has happened. Report the
+      yourself once a category-3 conflict has gone to the coordinator. Report the
       category-3 files in the round summary along with the research
       that settled each one.
       If any hunk (any category) can't be resolved with confidence:
       STOP with the rebase still paused, post an explanation on the
       affected PR, don't re-run the script this session.
-      Once the restack finishes, check the subagent's `validation`
-      result if one was dispatched (§"Model tiers" — its felix-result
-      schema, [subagent-prompts.md](subagent-prompts.md)). A null
+      Once the restack finishes, check the coordinator's `validation`
+      result if it resolved a conflict (the Conflict Resolution
+      template's felix-result schema, [subagent-prompts.md](subagent-prompts.md)). A null
       `validation` means `resolved: false` — already covered by the stop
       above. A populated `validation` that reports failing checks is a
-      regression like any other (§"Fix" phase's test-fix step): dispatch
-      the Test Fix Subagent (Opus), ONE attempt. Its edits land on
+      regression like any other (§"Fix" phase's test-fix step): fix it
+      yourself, ONE attempt. Its edits land on
       commits the rebase already rewrote, so they don't reach `gt submit`
       on their own — `git add` and commit them on the current branch,
       then `gt restack` again to propagate the fix to any branch above
       (if that second restack itself pauses, handle it with this same
-      procedure). If the Test Fix Subagent fails instead: STOP here —
+      procedure). If that attempt fails instead: STOP here —
       don't run `gt-audit` or push a restack with red tests.
 
     timeout 840 gt-audit (§"Long commands", which also covers `gtimeout`)
@@ -392,7 +409,7 @@ gh run cancel <workflow_run_id> && gh run rerun <workflow_run_id> --failed
 
 Then, for each restarted check, set `next_action_restart_counts["<prNumber>:<checkName>"]` in `.felix-state.json` to that signal's `checkRunId` (the one you just restarted, from the payload — not a count, and not the workflow run id) **before** invoking the script again. This is the only way the script can tell "the run we already restarted is still propagating" from "that restart's replacement run also got cancelled" — it never calls `gh run rerun` itself and has no other record of what happened. A rerun creates a brand-new, higher check-run id; GitHub can keep reporting the OLD run as cancelled for a few seconds before the new one appears, so recording a plain counter (rather than the specific run id) would make Felix declare `HUMAN_REQUIRED` on the very next round even though nothing actually cancelled twice. Skipping this update entirely means the same flaky check can cancel forever without ever tripping the twice-cancelled safeguard below.
 
-Never dispatch a fix subagent for a cancelled check — you restart it, you don't fix it. `HUMAN_REQUIRED` in place of `RESTART_CANCELLED` means nothing in the current cancelled set could be auto-restarted, for one of two reasons named in the `reason` string:
+Never make a fix for a cancelled check — you restart it, you don't fix it. `HUMAN_REQUIRED` in place of `RESTART_CANCELLED` means nothing in the current cancelled set could be auto-restarted, for one of two reasons named in the `reason` string:
 
 - **`workflowRunId` couldn't be determined** — the check's details URL didn't match the expected GitHub Actions job URL shape. There's nothing to `gh run rerun` — restart it manually (or from the GitHub UI) and tell the human what happened; don't retry the same lookup yourself.
 - **Cancelled twice this session** — the run you already restarted for that PR/check pair has since been replaced by a new one, and the new one cancelled too. Likely infrastructure, not flake — see §"Exit conditions", don't restart it again. (If instead the script is just seeing the _same_ run you already restarted still reporting cancelled, that's normal propagation lag — it returns `POLL` internally, not `HUMAN_REQUIRED`, and needs no action from you.)
@@ -422,7 +439,7 @@ Review threads and issue comments are never grouped or dropped this way; each st
 
 ## Triage classification
 
-- **FIXABLE** — clear, scoped change within the PR's intent.
+- **FIXABLE** — clear, scoped change within the PR's intent. A reviewer's question counts. Answer it on the thread from what the code shows, and make the change too when the answer points to one. Asking instead of telling doesn't make a thread AMBIGUOUS or out of scope.
 - **UNHANDLEABLE** — too large, architectural, out of scope, or attempted and failed 2+ times before. For a review thread, Felix files a ticket in the repo's issue tracker for the deferred work, then replies on-thread with a `[felix]` deferral that links it — the plain `[felix]` prefix is enough for the next `nextAction.ts` round to see the thread as addressed and drop it, no ID to record anywhere. A reply that only says "noted", "filed for later", "out of scope for this PR", or anything else without a ticket link is forbidden: that's dropped work, and the thread disappears from triage the moment the reply lands. File it in Triage rather than the backlog, where it gets noticed. Give it the same parent as the PR's linked ticket and mark it related to that ticket. Don't nest it under the linked ticket, because sub-issues of sub-issues pile up and get lost. repo.md names the tracker and any field conventions. A PR with no linked ticket can't take a deferral: treat the thread as AMBIGUOUS instead and ask the author for a ticket in the `[felix] Decision needed —` reply, so it keeps surfacing until they answer. For a `ci_failure` signal, there's no thread to reply on, so instead set `next_action_dismissed_ci_failures` for it (§"The `nextAction.ts` script", Phase 1).
 - **AMBIGUOUS** — can't confidently tell what's wanted, or the right fix needs a decision only the PR author can make. Felix replies on-thread with a comment that starts with the exact marker `[felix] Decision needed —` followed by an @-mention of the PR author, then states three things: what it verified, why it isn't auto-fixing, and the concrete question to answer. The exact marker matters: `nextAction.ts` re-derives the pending-decision status from it every round (see §"The `nextAction.ts` script"), so a thread you've already flagged this way keeps showing up in `ambiguousSignals` — not `signals` — until the author answers or resolves it, and it's what lets a `DONE` exit correctly say "N decisions still waiting on you" instead of an unqualified success. A bare bot thread with no felix reply is indistinguishable from a missed thread when the author reviews the PR — chat-side reporting is invisible at review time, so the thread itself must carry the marker.
 
@@ -432,12 +449,12 @@ A signal is not UNHANDLEABLE merely because CI is running or felix recently push
 
 ## Verifying fix claims
 
-Before replying to a thread, confirm the fix subagent actually addressed it — its self-reporting is the weak point (two threads with identical "and here" bodies on adjacent lines can both get claimed after a single edit). Per claimed signal:
+Before replying to a thread, confirm the fix actually addressed it — a fix's own report is the weak point (two threads with identical "and here" bodies on adjacent lines can both get claimed after a single edit). Per claimed signal:
 
 - The staged diff must touch the signal's file. If not → drop the claim.
-- **Single-line pin**: a touched hunk within a few lines of the signal's line counts (subagents legitimately rewrite surrounding code).
+- **Single-line pin**: a touched hunk within a few lines of the signal's line counts (a fix often rewrites the code around it).
 - **Range** (`start_line..line`): the touched hunks must cover the whole range, not clip one end — a reviewer who highlights ten lines and says "remove" wants all ten gone. A partial touch means mid-trim; leave it open.
-- **Outdated** (base SHA drifted, line numbers may be stale): judge by content — does the diff plausibly address what the comment asked, per the subagent's summary? If you can't tell, drop it.
+- **Outdated** (base SHA drifted, line numbers may be stale): judge by content — does the diff plausibly address what the comment asked, per the fix's summary? If you can't tell, drop it.
 
 Dropping a claim means: don't add a `pending_replies` entry for it. The thread stays open — `nextAction.ts` re-derives it as actionable again next round since it never got a `[felix]` reply. Over-claiming silently misleads the reviewer; under-claiming just costs a round.
 
@@ -461,7 +478,7 @@ Reply first, resolve second — a resolve with no reply leaves the reviewer noth
 
 ## Redacting secrets from CI log excerpts
 
-CI logs flow into LLM context, fix-subagent prompts, and commit messages — one unmasked token is a published credential. Run every fetched log tail through this pass before any LLM reads it (the parent included), and never let a matching line appear in a comment, reply, summary, or PR description. Mask matches as `<REDACTED:KIND>` so the line stays useful; if you can't confidently redact a line, drop it.
+CI logs flow into LLM context, triage packets, and commit messages — one unmasked token is a published credential. Run every fetched log tail through this pass before any LLM reads it (the coordinator included), and never let a matching line appear in a comment, reply, summary, or PR description. Mask matches as `<REDACTED:KIND>` so the line stays useful; if you can't confidently redact a line, drop it.
 
 - GitHub tokens: `ghp_`/`gho_`/`ghs_`/`ghu_[A-Za-z0-9]{20,}`, `github_pat_[A-Za-z0-9_]{20,}`
 - Auth headers: `(?i)authorization:\s*\S+`, `(?i)bearer\s+\S+`, `(?i)x-api-key:\s*\S+`
@@ -506,27 +523,27 @@ converge on writing at nearly the same moment.
 
 ## Safety guardrails
 
-| Guard                                    | Threshold | Action                                                                                                                                                                                                                      |
-| ---------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Files changed in one fix round           | > 10      | Abort the round, post comment for human review                                                                                                                                                                              |
-| Net lines changed in one fix round       | > 200     | Flag in chat output (don't abort)                                                                                                                                                                                           |
-| New dependency added                     | Any       | Flag in chat output                                                                                                                                                                                                         |
-| Test file deleted                        | Any       | Abort that specific fix, flag                                                                                                                                                                                               |
-| Same signal attempted 2+ times           | 2 prior   | Skip on the third attempt, mark for human                                                                                                                                                                                   |
-| File outside the PR diff touched         | Any       | Flag; require explicit intent                                                                                                                                                                                               |
-| CI/infra path touched                    | Any       | Abort the round, post comment for human review                                                                                                                                                                              |
-| Test-fix subagent fails                  | 1 attempt | STOP, post on PR, don't re-run the script this session                                                                                                                                                                      |
-| `gt restack` conflict                    | Any       | Resolve import/unrelated-line conflicts directly; dispatch the Conflict Resolution Subagent only for related-line conflicts. If any hunk can't be resolved, STOP, post on affected PR, don't re-run the script this session |
-| `gt submit` reports remote divergence    | Any       | STOP, post comment on top PR, don't re-run the script this session                                                                                                                                                          |
-| `nextAction.ts` returns `HUMAN_REQUIRED` | Any       | Handled entirely by the script (untracked branch, twice-cancelled check) — post per §"Exit conditions", don't re-run                                                                                                        |
-| Branches fixed in one round              | > 1       | Finish the current branch, push, re-gather (§"One branch per round") — never drain a stack from one payload                                                                                                                 |
-| Stack shape changes mid-round            | Any       | `nextAction.ts` detects the `stack_signature` change and restarts state itself                                                                                                                                              |
+| Guard                                    | Threshold | Action                                                                                                                                                                                           |
+| ---------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Files changed in one fix round           | > 10      | Abort the round, post comment for human review                                                                                                                                                   |
+| Net lines changed in one fix round       | > 200     | Flag in chat output (don't abort)                                                                                                                                                                |
+| New dependency added                     | Any       | Flag in chat output                                                                                                                                                                              |
+| Test file deleted                        | Any       | Abort that specific fix, flag                                                                                                                                                                    |
+| Same signal attempted 2+ times           | 2 prior   | Skip on the third attempt, mark for human                                                                                                                                                        |
+| File outside the PR diff touched         | Any       | Flag; require explicit intent                                                                                                                                                                    |
+| CI/infra path touched                    | Any       | Abort the round, post comment for human review                                                                                                                                                   |
+| Test fix fails                           | 1 attempt | STOP, post on PR, don't re-run the script this session                                                                                                                                           |
+| `gt restack` conflict                    | Any       | Resolve import/unrelated-line conflicts directly; hand related-line conflicts to the coordinator. If any hunk can't be resolved, STOP, post on affected PR, don't re-run the script this session |
+| `gt submit` reports remote divergence    | Any       | STOP, post comment on top PR, don't re-run the script this session                                                                                                                               |
+| `nextAction.ts` returns `HUMAN_REQUIRED` | Any       | Handled entirely by the script (untracked branch, twice-cancelled check) — post per §"Exit conditions", don't re-run                                                                             |
+| Branches fixed in one round              | > 1       | Finish the current branch, push, re-gather (§"One branch per round") — never drain a stack from one payload                                                                                      |
+| Stack shape changes mid-round            | Any       | `nextAction.ts` detects the `stack_signature` change and restarts state itself                                                                                                                   |
 
 `gt sync --no-restack` runs only for a `SYNC_TRUNK` result (§"Syncing trunk"), never as a fix for anything else.
 
 ### Off-limits paths
 
-Off-limits unless the PR explicitly touches them — reject and flag any fix-subagent change to:
+Off-limits unless the PR explicitly touches them — reject and flag any fix that changes:
 
 - `.github/workflows/**` — workflow tampering
 - `**/credentials*` — secret-adjacent
@@ -538,7 +555,7 @@ From graphite-workflow's defer-to-human list: `gt sync` in any form but `gt sync
 
 ### Regression detection
 
-Felix does NOT auto-revert. New CI failures after a push get picked up by the next round's gather and fixed forward. If the test-fix subagent can't resolve a regression on one attempt, STOP (a regression cascades up the stack via restack). Reverting and pushing-another-broken-commit are both destructive human decisions.
+Felix does NOT auto-revert. New CI failures after a push get picked up by the next round's gather and fixed forward. If one test-fix attempt can't resolve a regression, STOP (a regression cascades up the stack via restack). Reverting and pushing-another-broken-commit are both destructive human decisions.
 
 ## Exit conditions
 
@@ -556,19 +573,19 @@ Once you've reacted to a terminal `nextAction.ts` result — or you've stopped f
 | Unresolvable merge conflict or restack fail  | (parent-tracked)       | Explanation on the affected PR                                                        |
 | Test regression not auto-fixable             | (parent-tracked)       | Summary on the owning PR + preserved state                                            |
 | Remote stack divergence on push              | (parent-tracked)       | Explanation on the top PR                                                             |
-| Repeated subagent failures                   | (parent-tracked)       | Explanation on the top PR                                                             |
+| Repeated fix failures                        | (parent-tracked)       | Explanation on the top PR                                                             |
 
 **Before posting a `DONE` comment:** check the decision's `ambiguousSignals` (it rides along even on a clean exit — see "The `nextAction.ts` script" above). If non-empty, verify each one already has its on-thread `[felix] Decision needed —` reply (see "Triage classification") — post any that are missing — and say so in the exit comment ("required checks passing; N decisions still waiting on you" with the thread locations) instead of the unqualified "Ready for you to land." Decision replies come BEFORE the exit comment so the timeline never claims success and then sprouts open questions. `pending_replies` in `.felix-state.json` should also be empty before declaring done — flush any that are left first.
 
 ## Parallelism rules
 
-Stack discovery, per-PR gathering, filtering, and polling all happen inside `nextAction.ts` — parallelized in code (`Promise.all`), not an LLM concern. What's left for the parent to sequence:
+Stack discovery, per-PR gathering, filtering, and polling all happen inside `nextAction.ts` — parallelized in code (`Promise.all`), not an LLM concern. What's left for the runner to sequence:
 
-| Step                                    | Parallel? | Reason                              |
-| --------------------------------------- | --------- | ----------------------------------- |
-| Fix subagents (across or within branch) | No        | Bottom-up topology + file conflicts |
-| `gt restack` / `gt submit`              | No        | Serial / atomic                     |
-| Tests, commit, bookkeeping              | No        | CPU-bound / ordering matters        |
+| Step                            | Parallel? | Reason                              |
+| ------------------------------- | --------- | ----------------------------------- |
+| Fixes (across or within branch) | No        | Bottom-up topology + file conflicts |
+| `gt restack` / `gt submit`      | No        | Serial / atomic                     |
+| Tests, commit, bookkeeping      | No        | CPU-bound / ordering matters        |
 
 ## Skill dependencies
 

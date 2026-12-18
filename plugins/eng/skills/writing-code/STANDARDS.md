@@ -63,6 +63,7 @@
   - [Prefer `as const` objects over TS enums and string-literal unions](#prefer-as-const-objects-over-ts-enums-and-string-literal-unions)
   - [Favor `DateTimeExt` over JS `Date` objects](#favor-datetimeext-over-js-date-objects)
   - [Include the unit in numeric time names](#include-the-unit-in-numeric-time-names)
+  - [Build time values with Luxon's Duration](#build-time-values-with-luxons-duration)
   - [Use `switchEnv` for environment-dependent values](#use-switchenv-for-environment-dependent-values)
   - [Respect abstraction layer boundaries](#respect-abstraction-layer-boundaries)
   - [Favor strong type safety and justify exceptions](#favor-strong-type-safety-and-justify-exceptions)
@@ -388,6 +389,8 @@ Contrast that with this code snippet:
 ![](https://i.imgur.com/YpmnHea.png)
 
 Even without knowing the contents of the transformations, it’s abundantly obvious that `foo` is getting initialized to something. The reader doesn’t need to make a mental bookmark that `foo` can be reassigned and jump back and forth in the code to understand its value. The value of `let foo` is **temporal** (which line of code you’re on), while the value of `const foo` is not, which eases mental burden.
+
+Tests have the same problem when a `describe` declares a `let` that `beforeEach` reassigns. Build those values with `arrange()` (testingStyleGuide "Front-load common setup into `beforeEach`").
 
 ### DRY, WET, and the cost of the wrong abstraction
 
@@ -1573,6 +1576,20 @@ type MeetingRow = { durationMinutes: number }
 ```
 
 Option keys a library defines, such as Playwright's `{ timeout: 5_000 }`, keep the library's name.
+
+## Build time values with Luxon's Duration
+
+A raw `3_600_000` makes the reader do the conversion, and a dropped or extra zero slips through review. Build the value with Luxon's `Duration`. Keep the unit in the name when you take a number out of it, or keep the `Duration` itself when callers can accept one. A literal below the next unit up, such as `FRAME_MS = 16` or `RETRY_SECONDS = 5`, reads fine as is.
+
+```ts
+// ❌
+const SETTLE_TIMEOUT_MS = 5_000
+const RETRY_WINDOW_MS = 5 * 60 * 1000
+
+// ✅
+const SETTLE_TIMEOUT_MS = Duration.fromObject({ seconds: 5 }).toMillis()
+const RETRY_WINDOW = Duration.fromObject({ minutes: 5 })
+```
 
 ## Use `switchEnv` for environment-dependent values
 

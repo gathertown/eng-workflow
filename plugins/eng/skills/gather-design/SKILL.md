@@ -154,7 +154,7 @@ The page carries, top to bottom:
 - One to three figures: how it works today, what the change does, and where the two differ. Hand-drawn SVG, boxes named after the real symbols, `file:line` where it helps. Red for the path that loses the failure, blue for what moves or is added, dashed for optional.
 - The approach, and each new file with its block.
 - A class diagram of the classes the design touches and how they call each other (see below).
-- The schema changes when the design adds or changes storage: tables, columns, indexes, Redis keys.
+- The schema changes when the design adds or changes storage: tables, columns, indexes, Redis keys. Example rows follow Tables of rows.
 - A table per axis the design settles, e.g. outcomes per version, which layers fire on one failed tap, the rules.
 - The operations table: each alert with its priority, the signal behind it and the PR that adds the signal. A design that needs none says why in one line.
 - A numbered Decisions table with the reason for each judgment call.
@@ -183,9 +183,27 @@ node <skill-dir>/checkArtifact.ts <artifact.html>
 
 No code and no diffs. A signature or a type shape is fine where the design turns on it. No open questions left on the page. Republish to the same URL so every iteration keeps the link.
 
+Color a code block's syntax before publishing, not in the browser. Run highlight.js in Node over each block's text and write the `hljs-*` spans into `<pre><code class="hljs">`. A highlight.js `<script>` from a CDN leaves the block plain, because the host loads its own build in place of it. Put the theme rules in the page's own `<style>`, with colors for both themes. A page saved by an `Artifact` read starts with the host's `<style>`, and the host rebuilds that one on every publish. Check the colors in the published page, saved by an `Artifact` read with a `path`, not only in your local file.
+
 Right after the first publish, add the URL to the ticket's links if your tracker is connected.
 
 The Artifact tool publishes private and has no sharing parameter, so the User Review Gate tells the user to share it. Redeploys keep their sharing.
+
+### Tables of rows
+
+A reader has to tell at a glance whether a table shows stored rows or describes them. Never mix the two in one table.
+
+A table of db rows:
+
+- Has a `db rows` tag in its title, and the title names one table: "Rows in `desk_bookings`". One db table per table.
+- Starts with an `id` column of short stand-in ids like `b2`. The page says once that they stand in for UUIDs. A row keeps the same id in every table on the page.
+- Uses the real column names as headers, in mono.
+- Shows a foreign key as the other row's id, then what it is in grey: `d1` the window desk.
+- Holds nothing computed and nothing joined in from another table. Those facts go in the key under the table, along with any columns left out.
+
+Every other table is a description. It has a plain-word title and headers, no `id` column and no tag. A sketch of storage that doesn't exist yet says it's a sketch.
+
+On the page, use a small `.tag` chip in the table title and a `table.rows` class with mono headers. Explain the tag once in the legend at the top.
 
 ## After the Design
 
@@ -199,6 +217,7 @@ After publishing, read the page with fresh eyes:
 5. **Block check:** Does every new file map to one block? Does the logic sit on a model before a service? Does every class on the diagram have a summary? Fix the design.
 6. **Stack check:** Does any PR mix kinds, or split one idea in two? Fix the stack.
 7. **Operations check:** Does every alert name the signal behind it and the PR that adds it? Does any label carry an unbounded value? Fix the design.
+8. **Row check:** Does every table that names a db table follow Tables of rows? Does any other table carry an `id` column or a column name as a header?
 
 Fix any issues and republish. No need to re-review — just fix and move on.
 

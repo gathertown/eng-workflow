@@ -1,12 +1,12 @@
 # Subagent prompt templates
 
-Templates for dispatching subagents from the Felix loop. The parent fills `{placeholders}` and hands each subagent only the context it needs — never the full PR state.
+Templates for felix's judgment-heavy work (SKILL.md §"Who runs felix: opus-runs-sonnet-felix"). The runner follows the Fix and Test Fix templates when it makes a fix. The coordinator follows the Conflict Resolution template.
 
-Signal gathering (review threads, issue comments, CI check results) is no longer a subagent — [nextAction.ts](nextAction.ts) does it in code and hands the parent a filtered payload directly. Only the judgment-heavy work below still runs as a subagent.
+Signal gathering (review threads, issue comments, CI check results) runs in code. [nextAction.ts](nextAction.ts) hands the runner a filtered payload.
 
 ## Fix Subagent
 
-Dispatched once per file group in Phase 2. Serial — never run fix subagents concurrently.
+Used once per file group in Phase 2. Make one fix at a time.
 
 ````
 Task: Address the following review feedback and CI issues in this PR.
@@ -90,7 +90,7 @@ The subagent reads the actual files, conventions, and skills itself; the parent 
 
 ## Test Fix Subagent
 
-Dispatched in Phase 2 when tests fail after a fix. One attempt.
+Used in Phase 2 when tests fail after a fix. One attempt.
 
 ````
 Task: Fix test failures introduced by recent changes in this PR.
@@ -123,11 +123,11 @@ Return a ```felix-result fenced JSON block:
 
 ## Conflict Resolution Subagent
 
-Dispatched in Phase 2 only once a pause has a category-3 conflict (same
+Used in Phase 2 only once a pause has a category-3 conflict (same
 lines touched by _related_ changes — see SKILL.md's restack step). A pause
 with only import conflicts or same-lines-unrelated-changes conflicts is
-resolved by the parent directly, no subagent — but once dispatched, this
-subagent owns the rest of the restack: every conflicted file at its
+resolved by the runner directly. Once the coordinator takes the conflict, it
+owns the rest of the restack: every conflicted file at its
 starting pause (mechanical ones included, so none are left half-staged),
 and every later pause of any category, until it finishes or a hunk can't
 be resolved.

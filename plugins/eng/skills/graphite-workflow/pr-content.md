@@ -69,6 +69,8 @@ Check a step only if you performed it. Do as many as you can yourself (local sta
 
 Never write out what you verified, which test files you ran, or how many tests passed. `yarn test path/to/Foo.test.ts`, "14 passed, 0 failed", "new tests cover the recovery path" — all noise. CI runs the suite and the reviewer reads the diff. Never list CI, or any check it runs, as a step. And drop a low-fidelity step when a higher-fidelity one subsumes it.
 
+Never add a step that checks markdown renders, a table displays, or an anchor link lands. Rendering a doc isn't a behavior. A docs-only PR has no `## Test Plan` section.
+
 ## `gh pr edit --body` heredoc
 
 ```bash

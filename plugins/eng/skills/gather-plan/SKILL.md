@@ -31,8 +31,9 @@ You MUST create a task for each of these items and complete them in order:
 4. **Write the doc.** See [The doc](#the-doc).
 5. **Prose pass.** Run the repo's prose skill, if it has one, on the whole doc, on every code comment in the diffs, and on every `it(...)` title the diffs add.
 6. **Self-review.** See [Self-review](#self-review).
-7. **Add the plan to the ticket.** Attach it if your tracker is connected. With no ticket, skip this and say so when you stop.
-8. **Stop.** See [Stop](#stop).
+7. **Update the design.** See [Keep the design current](#keep-the-design-current).
+8. **Add the plan to the ticket.** Attach it if your tracker is connected. With no ticket, skip this and say so when you stop.
+9. **Stop.** See [Stop](#stop).
 
 ## Research
 
@@ -99,6 +100,17 @@ In a subagent, read the doc with fresh eyes:
 8. **Operations.** Every alert the design names has its signal and its rule in a PR of this stack, or already exists. No label carries an unbounded value.
 
 Fix issues inline. No re-review.
+
+## Keep the design current
+
+Reviewers read the design, so a call the plan makes that changes the design goes back into the design artifact. That covers a Decisions row that contradicts or adds to the design, and a re-cut stack. It also covers a class, API, schema or alert the plan adds or changes. A call about how the code is written, like which file holds a helper, stays in the plan.
+
+1. Read the design with the `Artifact` tool's `read` action and edit the file it saves, so you build on what's published.
+2. Write each change into the section it belongs to. Its reason goes in the design's Decisions table, in the design's own words and without the plan's row number.
+3. Run the `gather-design` skill's checker on the page and fix every finding.
+4. Publish with `url` set to the design's URL, so the link stays the same.
+
+Do it again for each later version that makes such a call, whether it came from the user's notes or a review.
 
 ## Numbered decisions and questions
 
